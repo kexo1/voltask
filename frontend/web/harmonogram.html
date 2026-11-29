@@ -696,11 +696,122 @@
                             <th scope="rowgroup" colspan="4"><span class="week-heading-content"><span>6.
                                         týždeň</span><span class="week-date">23. 11. – 29. 11. 2026</span></span></th>
                         </tr>
+                        <tr class="day-heading">
+                            <th scope="row" colspan="4">28. november 2026</th>
+                        </tr>
                         <tr>
-                            <td>Tím</td>
-                            <td>Živé aktualizácie Kanban nástenky cez WebSocket.</td>
-                            <td>Zmena úlohy sa zobrazí ostatným členom bez obnovenia stránky.</td>
-                            <td>Do 29. 11. 2026</td>
+                            <td>Martin Polanský (vedúci tímu)</td>
+                            <td>
+                                <p>Bezpečnosť relácií, stránkovanie a úprava úloh, závislosti úloh.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/bezpecnost-ulohy-zavislosti</code>.</li>
+                                        <li>Pridal detekciu opakovaného použitia refresh tokenu
+                                            (<code>UsedRefreshToken</code>), ktorá zruší reláciu, a povinné stránkovanie
+                                            pre <code>GET /api/tasks</code>.</li>
+                                        <li>Doplnil úpravu úloh cez <code>PATCH /api/tasks/:id</code> na backende aj vo
+                                            frontende a závislosti úloh (<code>TaskDependency</code>) s ochranou proti
+                                            cyklom.</li>
+                                        <li>Pridal funkciu <code>apiFetch</code> s automatickou obnovou relácie pri
+                                            odpovedi 401 a súbory <code>.gitattributes</code> a
+                                            <code>.editorconfig</code> pre jednotné konce riadkov a formátovanie.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Opakované použitie refresh tokenu zruší reláciu, zoznam úloh je stránkovaný, úlohy sa
+                                dajú upraviť a závislosti sú chránené proti cyklom.</td>
+                            <td>28. 11. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Peter Lužák</td>
+                            <td>
+                                <p>Vytváranie projektov v tíme a jednotný systém tlačidiel a ikon.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/projects-inline-creation-button-icon-system</code>.
+                                        </li>
+                                        <li>Pridal inline formulár na vytvorenie projektu v rámci tímu, ktorý
+                                            automaticky preberá aktuálny tím.</li>
+                                        <li>Zjednotil tlačidlá (Primary, Secondary, Danger, Icon-only) a textové emoji
+                                            nahradil SVG ikonami vrátane atribútov <code>aria-label</code> a
+                                            <code>title</code>.</li>
+                                        <li>Tlačidlá a ikony jednotne použil v sekciách Tímy, Projekty, Kanban nástenka
+                                            a Správa členov.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Projekt v tíme sa vytvára bez opätovného výberu tímu a tlačidlá aj ikony sú v
+                                aplikácii jednotné.</td>
+                            <td>28. 11. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Matúš Tóth</td>
+                            <td>
+                                <p>Oprava zraniteľností závislostí.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/oprava-zranitelnosti</code>.</li>
+                                        <li>Aktualizoval Nest CLI a opravil knižnicu minimatch; namiesto zraniteľnej
+                                            verzie Effect použil opravenú, Prisma ostala bez zmeny.</li>
+                                        <li>Spustil buildy a kontroly: <code>npm audit</code> nenašiel zraniteľnosti a
+                                            všetkých 15 E2E testov prešlo.</li>
+                                        <li>Zaznamenal otvorené body: overenie s reálnou lokálnou databázou a rozbor 5
+                                            zraniteľností (2 stredné, 3 vysoké) nahlásených pri
+                                            <code>npm install</code>.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Zraniteľné závislosti sú opravené a testy prešli; zostáva overenie s reálnou
+                                databázou a rozbor 5 zraniteľností z <code>npm install</code>.</td>
+                            <td>28. 11. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Michal Trebichalský</td>
+                            <td>
+                                <p>Vylepšenie vzhľadu používateľského rozhrania (UI).</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Prešiel štýly celého frontendu a zaviedol spoločné tokeny pre medzery a
+                                            zaoblenie rohov (tri úrovne namiesto šiestich rôznych hodnôt).</li>
+                                        <li>Upravil typografiu (písmo 16 px, riadkovanie 1,5, menšie nadpisy) a farby:
+                                            jemne tónované pozadie aplikácie, biele karty, jemnejšie tiene a lepší
+                                            kontrast vedľajšieho textu.</li>
+                                        <li>Zjednotil vzhľad navigácie (nižší panel, aktívna položka ako „pilulka“),
+                                            Kanban nástenky (tichšie tlačidlo „Pridať úlohu“, skrátený popis úlohy) a
+                                            zoznamu projektov (hierarchia textu, obrysové tlačidlá „Odstrániť“).</li>
+                                        <li>Zmeny urobil iba v CSS (7 súborov); build prešiel a vzhľad skontroloval na
+                                            desktope aj mobile s nasimulovanými dátami API.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Jednotnejšie a čitateľnejšie rozhranie bez zmeny logiky; zostáva overenie s reálnym
+                                backendom a zalamovanie navigácie na úzkom mobile.</td>
+                            <td>28. 11. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Juraj Vozárik</td>
+                            <td>
+                                <p>Backendové E2E testy a ich spúšťanie v CI.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/backend-e2e-ci</code>.</li>
+                                        <li>Napísal automatizované E2E testy pre registráciu, prihlasovanie, relácie,
+                                            profil, tímy a oprávnenia.</li>
+                                        <li>Do GitHub Actions pridal PostgreSQL 16, aplikovanie migrácií a spúšťanie
+                                            E2E testov.</li>
+                                        <li>Lokálne testy spustil na samostatnej PostgreSQL databáze (pred buildom
+                                            pregeneroval Prisma klienta); backend lint a build prešli.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Lokálne testy prešli 15/15; výsledok GitHub Actions zatiaľ nebol samostatne overený.
+                            </td>
+                            <td>28. 11. 2026</td>
                         </tr>
                     </tbody>
                     <tbody>
