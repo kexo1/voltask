@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import logo from '../assets/voltask-logo.png'
-import { RealtimeStatusIndicator } from '../features/realtime/RealtimeContext'
+import { RealtimeStatusIndicator } from '../features/realtime/RealtimeStatusIndicator'
 import { logout } from '../pages/authApi'
 
 export default function Navbar({ onLogout }: { onLogout: () => void }) {

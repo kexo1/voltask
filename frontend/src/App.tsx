@@ -19,10 +19,8 @@ import ProfilePage from './pages/ProfilePage'
 import RegisterPage from './pages/RegisterPage'
 import TeamsPage from './pages/TeamsPage'
 import { getCurrentUser, type AuthUser } from './pages/authApi'
-import {
-  RealtimeNotifications,
-  RealtimeProvider,
-} from './features/realtime/RealtimeContext'
+import { RealtimeProvider } from './features/realtime/RealtimeProvider'
+import { RealtimeNotifications } from './features/realtime/RealtimeNotifications'
 
 type AuthState =
   | { status: 'loading' }
