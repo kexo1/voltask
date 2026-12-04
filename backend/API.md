@@ -236,6 +236,110 @@ aktualizovaná úloha.
 Zmaže úlohu len v zadanom dostupnom projekte; závislosti od/z tejto úlohy sa
 odstránia cez FK cascade. Response `200`: `{ "success": true }`.
 
+## Pozvánky do tímov
+
+Vlastník tímu (`OWNER`) môže pozvať existujúceho používateľa do tímu podľa
+e-mailovej adresy. Pozvánka má platnosť 7 dní a stav `PENDING`, `ACCEPTED` alebo
+`DECLINED`. Pri každej pozvánke sa vracia tento tvar objektu:
+
+```json
+{
+  "id": "clinvite1",
+  "teamId": "clteam1",
+  "invitedUserId": "cluser2",
+  "invitedById": "cluser1",
+  "status": "PENDING",
+  "createdAt": "2026-12-04T15:30:00.000Z",
+  "respondedAt": null,
+  "expiresAt": "2026-12-11T15:30:00.000Z",
+  "team": {
+    "id": "clteam1",
+    "name": "Vývojový tím",
+    "description": "Hlavný tím"
+  },
+  "invitedUser": {
+    "id": "cluser2",
+    "email": "jan@example.com",
+    "displayName": "Ján"
+  },
+  "invitedBy": {
+    "id": "cluser1",
+    "email": "maria@example.com",
+    "displayName": "Mária"
+  }
+}
+```
+
+### `POST /api/teams/:id/invitations`
+
+Len vlastník tímu (`OWNER`) môže vytvoriť pozvánku. Overuje existenciu účtu,
+členstvo v tíme, limity tímov/členov a zabraňuje duplicitnej aktívnej pozvánke
+(`409`). Ak predchádzajúca pozvánka už vypršala, automaticky sa nahradí novou.
+
+Request:
+
+```json
+{ "email": "jan@example.com" }
+```
+
+Response `201`: objekt pozvánky uvedeného tvaru.
+
+### `GET /api/teams/:id/invitations`
+
+Len vlastník tímu (`OWNER`) vráti aktívne čakajúce (`PENDING` a nevypršané)
+pozvánky daného tímu zoradené od najnovšej.
+
+Response `200`: pole objektov pozvánok.
+
+### `DELETE /api/teams/:id/invitations/:invitationId`
+
+Len vlastník tímu (`OWNER`) zruší čakajúcu (`PENDING`) pozvánku daného tímu.
+
+Response `200`: `{ "success": true }`.
+
+### `GET /api/invitations/me`
+
+Vráti všetky aktívne čakajúce (`PENDING` a nevypršané) pozvánky prihláseného
+používateľa zoradené od najnovšej.
+
+Response `200`: pole objektov pozvánok.
+
+### `POST /api/invitations/:id/accept`
+
+Prijme čakajúcu pozvánku adresovanú prihlásenému používateľovi, pridá ho do tímu
+s rolou `MEMBER` a označí pozvánku ako `ACCEPTED`. Pri vypršanej pozvánke vráti
+`410`, pri už spracovanej `409`.
+
+Response `201`:
+
+```json
+{
+  "invitation": {
+    "id": "clinvite1",
+    "status": "ACCEPTED",
+    "respondedAt": "2026-12-04T15:40:00.000Z"
+  },
+  "membership": {
+    "teamId": "clteam1",
+    "userId": "cluser2",
+    "role": "MEMBER",
+    "joinedAt": "2026-12-04T15:40:00.000Z",
+    "user": {
+      "id": "cluser2",
+      "email": "jan@example.com",
+      "displayName": "Ján"
+    }
+  }
+}
+```
+
+### `POST /api/invitations/:id/decline`
+
+Odmietne čakajúcu pozvánku adresovanú prihlásenému používateľovi a označí ju ako
+`DECLINED`. Pri vypršanej pozvánke vráti `410`, pri už spracovanej `409`.
+
+Response `201`: aktualizovaný objekt pozvánky so stavom `DECLINED`.
+
 ## Tímové API a WebSocket
 
 `GET /api/teams/:id` už nevracia tímovú kolekciu `tasks`; namiesto nej vracia
