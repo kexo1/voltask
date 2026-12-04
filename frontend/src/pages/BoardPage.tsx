@@ -17,7 +17,15 @@ import {
   type ProjectTask,
   type TaskUpdateData,
 } from '../features/kanban/data/taskApi'
-import { deleteProject, getTeam, type Project, type ProjectMember } from './workspaceApi'
+import {
+  deleteProject,
+  getTeam,
+  testProjectWebhook,
+  updateProjectWebhook,
+  WorkspaceRequestError,
+  type Project,
+  type ProjectMember,
+} from './workspaceApi'
 import { useWorkspaceData } from './useWorkspaceData'
 import {
   DndContext,
@@ -36,6 +44,57 @@ import { COLUMNS, type Task, type TaskStatus } from '../features/kanban/types/ta
 import TaskDetailPanel from '../features/kanban/components/TaskDetailPanel'
 
 type Props = { project: Project; userId: string }
+
+// Povolené URL musia zostať zhodné s validátorom webhooku v backende.
+function isValidDiscordWebhookUrl(value: string) {
+  if (!value || value.length > 2048) return false
+
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return false
+  }
+
+  if (
+    url.protocol !== 'https:' ||
+    !['discord.com', 'discordapp.com'].includes(url.hostname) ||
+    url.username !== '' ||
+    url.password !== '' ||
+    (url.port !== '' && url.port !== '443') ||
+    url.search !== '' ||
+    url.hash !== ''
+  ) {
+    return false
+  }
+
+  const pathSegments = url.pathname.split('/')
+  return (
+    pathSegments.length === 5 &&
+    pathSegments[0] === '' &&
+    pathSegments[1] === 'api' &&
+    pathSegments[2] === 'webhooks' &&
+    /^[0-9]+$/.test(pathSegments[3]) &&
+    pathSegments[4].length > 0
+  )
+}
+
+// Stavové kódy API prevedieme na zrozumiteľné správy pre vlastníka projektu.
+function getDiscordRequestError(error: unknown, action: 'save' | 'delete' | 'test') {
+  if (error instanceof WorkspaceRequestError) {
+    if (error.status === 403) return 'Discord integráciu môže spravovať iba vlastník projektu.'
+    if (action === 'test' && error.status === 409) {
+      return 'Webhook nie je nastavený. Najskôr uložte jeho URL.'
+    }
+    if (action === 'test' && error.status === 502) {
+      return 'Testovaciu správu sa nepodarilo doručiť do Discordu.'
+    }
+  }
+
+  if (action === 'save') return 'Webhook sa nepodarilo uložiť. Skúste to znova.'
+  if (action === 'delete') return 'Webhook sa nepodarilo odstrániť. Skúste to znova.'
+  return 'Testovaciu správu sa nepodarilo odoslať. Skúste to znova.'
+}
 
 export default function BoardPage({ project, userId }: Props) {
   const projectId = project.id
@@ -61,6 +120,13 @@ export default function BoardPage({ project, userId }: Props) {
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false)
   const [isDeletingProject, setIsDeletingProject] = useState(false)
   const [deleteProjectError, setDeleteProjectError] = useState('')
+  const [discordSettingsOpen, setDiscordSettingsOpen] = useState(false)
+  const [discordWebhookUrl, setDiscordWebhookUrl] = useState('')
+  const [hasDiscordWebhook, setHasDiscordWebhook] = useState(project.hasDiscordWebhook)
+  const [discordFieldError, setDiscordFieldError] = useState('')
+  const [discordActionError, setDiscordActionError] = useState('')
+  const [discordSuccess, setDiscordSuccess] = useState('')
+  const [discordAction, setDiscordAction] = useState<'save' | 'delete' | 'test' | null>(null)
   const suppressClickAfterDrag = useRef(false)
   const taskTrigger = useRef<HTMLElement | null>(null)
   const addButton = useRef<HTMLButtonElement>(null)
@@ -336,6 +402,101 @@ export default function BoardPage({ project, userId }: Props) {
     }
   }
 
+  function openDiscordSettings() {
+    setDiscordWebhookUrl('')
+    setDiscordFieldError('')
+    setDiscordActionError('')
+    setDiscordSuccess('')
+    setDiscordSettingsOpen(true)
+  }
+
+  function closeDiscordSettings() {
+    if (discordAction) return
+    setDiscordSettingsOpen(false)
+    setDiscordWebhookUrl('')
+    setDiscordFieldError('')
+    setDiscordActionError('')
+    setDiscordSuccess('')
+  }
+
+  async function handleSaveDiscordWebhook(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (discordAction) return
+
+    const url = discordWebhookUrl.trim()
+    if (!isValidDiscordWebhookUrl(url)) {
+      setDiscordFieldError(
+        'Zadajte HTTPS URL vo formáte https://discord.com/api/webhooks/... alebo https://discordapp.com/api/webhooks/....',
+      )
+      setDiscordActionError('')
+      setDiscordSuccess('')
+      return
+    }
+
+    setDiscordAction('save')
+    setDiscordFieldError('')
+    setDiscordActionError('')
+    setDiscordSuccess('')
+    try {
+      const result = await updateProjectWebhook(projectId, url)
+      setHasDiscordWebhook(result.hasDiscordWebhook)
+      setDiscordWebhookUrl('')
+      setDiscordSuccess('Discord webhook bol uložený.')
+    } catch (saveError: unknown) {
+      if (saveError instanceof WorkspaceRequestError && saveError.status === 400) {
+        setDiscordFieldError(
+          'Zadajte platnú HTTPS Discord webhook URL na discord.com alebo discordapp.com.',
+        )
+      } else {
+        setDiscordActionError(getDiscordRequestError(saveError, 'save'))
+      }
+    } finally {
+      setDiscordAction(null)
+    }
+  }
+
+  async function handleDeleteDiscordWebhook() {
+    if (
+      discordAction ||
+      !hasDiscordWebhook ||
+      !window.confirm('Naozaj chcete odstrániť Discord webhook tohto projektu?')
+    ) {
+      return
+    }
+
+    setDiscordAction('delete')
+    setDiscordFieldError('')
+    setDiscordActionError('')
+    setDiscordSuccess('')
+    try {
+      const result = await updateProjectWebhook(projectId, null)
+      setHasDiscordWebhook(result.hasDiscordWebhook)
+      setDiscordWebhookUrl('')
+      setDiscordSuccess('Discord webhook bol odstránený.')
+    } catch (deleteError: unknown) {
+      setDiscordActionError(getDiscordRequestError(deleteError, 'delete'))
+    } finally {
+      setDiscordAction(null)
+    }
+  }
+
+  async function handleTestDiscordWebhook() {
+    if (discordAction || !hasDiscordWebhook) return
+
+    setDiscordAction('test')
+    setDiscordFieldError('')
+    setDiscordActionError('')
+    setDiscordSuccess('')
+    try {
+      await testProjectWebhook(projectId)
+      setDiscordSuccess('Testovacia správa bola odoslaná do Discordu.')
+    } catch (testError: unknown) {
+      setDiscordActionError(getDiscordRequestError(testError, 'test'))
+    } finally {
+      setDiscordAction(null)
+    }
+  }
+
   return (
     <>
       <header className="board__header">
@@ -349,6 +510,15 @@ export default function BoardPage({ project, userId }: Props) {
               onChange={handleMembersChange}
             />
           </div>
+          {canDeleteProject && (
+            <button
+              className="app-button app-button--secondary"
+              type="button"
+              onClick={openDiscordSettings}
+            >
+              Discord integrácia
+            </button>
+          )}
           {canDeleteProject && (
             <OverflowMenu label="Ďalšie možnosti projektu">
               <button
@@ -369,6 +539,99 @@ export default function BoardPage({ project, userId }: Props) {
           {project.team && <p className="board__team-context">Tím: {project.team.name}</p>}
         </div>
       </header>
+
+      {discordSettingsOpen && canDeleteProject && (
+        <Modal
+          labelId="project-discord-title"
+          busy={discordAction !== null}
+          onClose={closeDiscordSettings}
+        >
+          <h2 id="project-discord-title" className="app-card__title">
+            Discord integrácia
+          </h2>
+          <p>
+            {hasDiscordWebhook
+              ? 'Webhook je nastavený. Jeho URL sa z bezpečnostných dôvodov nezobrazuje.'
+              : 'Webhook nie je nastavený.'}
+          </p>
+          <form
+            className="app-form"
+            noValidate
+            onSubmit={(event) => void handleSaveDiscordWebhook(event)}
+          >
+            <label htmlFor="project-discord-webhook">
+              {hasDiscordWebhook
+                ? 'Nová webhook URL (nahradí aktuálnu)'
+                : 'Webhook URL'}
+            </label>
+            <input
+              id="project-discord-webhook"
+              type="url"
+              inputMode="url"
+              value={discordWebhookUrl}
+              onChange={(event) => {
+                setDiscordWebhookUrl(event.target.value)
+                setDiscordFieldError('')
+              }}
+              aria-invalid={Boolean(discordFieldError)}
+              aria-describedby={discordFieldError ? 'project-discord-webhook-error' : undefined}
+              disabled={discordAction !== null}
+            />
+            {discordFieldError && (
+              <p
+                id="project-discord-webhook-error"
+                className="app-page__error"
+                role="alert"
+              >
+                {discordFieldError}
+              </p>
+            )}
+            <div className="app-card__actions">
+              <button
+                className="app-button"
+                type="submit"
+                disabled={discordAction !== null}
+              >
+                {discordAction === 'save' ? 'Ukladám…' : 'Uložiť'}
+              </button>
+              <button
+                className="app-button app-button--secondary"
+                type="button"
+                disabled={discordAction !== null || !hasDiscordWebhook}
+                onClick={() => void handleTestDiscordWebhook()}
+              >
+                {discordAction === 'test' ? 'Odosielam…' : 'Poslať testovaciu správu'}
+              </button>
+              <button
+                className="app-button app-button--danger"
+                type="button"
+                disabled={discordAction !== null || !hasDiscordWebhook}
+                onClick={() => void handleDeleteDiscordWebhook()}
+              >
+                {discordAction === 'delete' ? 'Odstraňujem…' : 'Odstrániť'}
+              </button>
+              <button
+                className="app-button app-button--secondary"
+                type="button"
+                disabled={discordAction !== null}
+                onClick={closeDiscordSettings}
+              >
+                Zavrieť
+              </button>
+            </div>
+          </form>
+          {discordActionError && (
+            <p className="app-page__error" role="alert">
+              {discordActionError}
+            </p>
+          )}
+          {discordSuccess && (
+            <p className="app-page__success" role="status">
+              {discordSuccess}
+            </p>
+          )}
+        </Modal>
+      )}
 
       {project.team && teamState.status === 'error' && (
         <WorkspaceLoad message={teamState.message} onRetry={reloadTeam} />
