@@ -5,8 +5,10 @@ import AppIcon from '../components/AppIcon'
 import Modal from '../components/Modal'
 import OverflowMenu from '../components/OverflowMenu'
 import WorkspaceLoad from '../components/WorkspaceLoad'
+import MyTeamInvitations from './MyTeamInvitations'
+import TeamManagementModal from './TeamManagementModal'
 import { useWorkspaceData } from './useWorkspaceData'
-import { getTeam, getTeams, requestWorkspace, type Team } from './workspaceApi'
+import { getTeam, getTeams, requestWorkspace, type Team, type TeamDetail } from './workspaceApi'
 
 async function loadTeams() {
   const teams = await getTeams()
@@ -14,7 +16,7 @@ async function loadTeams() {
 }
 
 export default function TeamsPage({ userId }: { userId: string }) {
-  const { state, reload } = useWorkspaceData(loadTeams)
+  const { state, setState, reload } = useWorkspaceData(loadTeams)
   const [action, setAction] = useState<{ type: 'create' } | { type: 'delete'; team: Team } | null>(
     null,
   )
@@ -22,6 +24,7 @@ export default function TeamsPage({ userId }: { userId: string }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [busy, setBusy] = useState(false)
+  const [managedTeam, setManagedTeam] = useState<TeamDetail | null>(null)
   const isDeleting = action?.type === 'delete'
   const submitLabel = isDeleting ? 'Odstrániť tím' : 'Vytvoriť tím'
   const pendingLabel = isDeleting ? 'Odstraňujem…' : 'Vytváram…'
@@ -63,6 +66,15 @@ export default function TeamsPage({ userId }: { userId: string }) {
     }
   }
 
+  function updateManagedTeam(team: TeamDetail) {
+    setManagedTeam(team)
+    setState((current) =>
+      current.status === 'ready'
+        ? { ...current, data: current.data.map((item) => (item.id === team.id ? team : item)) }
+        : current,
+    )
+  }
+
   return (
     <section className="app-page">
       <div className="app-page__heading">
@@ -81,6 +93,7 @@ export default function TeamsPage({ userId }: { userId: string }) {
           {success}
         </p>
       )}
+      <MyTeamInvitations onResolved={reload} />
       {state.status === 'loading' && <WorkspaceLoad onRetry={reload} />}
       {state.status === 'error' && <WorkspaceLoad message={state.message} onRetry={reload} />}
       {state.status === 'ready' &&
@@ -125,11 +138,9 @@ export default function TeamsPage({ userId }: { userId: string }) {
                       <button
                         className="app-overflow-menu__item"
                         type="button"
-                        disabled
-                        title="Pozývanie členov bude dostupné neskôr."
+                        onClick={() => setManagedTeam(team)}
                       >
-                        Pozvať ľudí / priateľov
-                        <span>Čoskoro</span>
+                        Spravovať tím
                       </button>
                       <button
                         className="app-overflow-menu__item app-overflow-menu__item--danger"
@@ -193,6 +204,14 @@ export default function TeamsPage({ userId }: { userId: string }) {
             </div>
           </form>
         </Modal>
+      )}
+      {managedTeam && (
+        <TeamManagementModal
+          team={managedTeam}
+          userId={userId}
+          onTeamUpdated={updateManagedTeam}
+          onClose={() => setManagedTeam(null)}
+        />
       )}
     </section>
   )
