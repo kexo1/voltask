@@ -607,6 +607,7 @@ html body .auth-page .auth-form__field input:focus {
   top: calc(100% + 8px);
   right: 0;
   display: grid;
+  box-sizing: border-box;
   width: min(250px, calc(100vw - 32px));
   padding: 6px;
   border: 1px solid var(--color-border-soft);
@@ -773,6 +774,12 @@ html body .auth-page .auth-form__field input:focus {
   transform: translateY(-1px);
   border-color: var(--color-accent-border);
   box-shadow: var(--shadow-card);
+}
+
+.app-project-list > .app-card:has(.app-overflow-menu[open]),
+.app-page__team-item:has(.app-overflow-menu[open]) {
+  position: relative;
+  z-index: 1;
 }
 
 .app-page__team-link {
