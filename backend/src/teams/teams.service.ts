@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, TaskStatus, TeamRole } from '../generated/prisma/client';
+import {
+  Prisma,
+  TaskStatus,
+  TeamInvitationStatus,
+  TeamRole,
+} from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { AddTeamMemberDto } from './dto/add-team-member.dto';
 import { CreateTeamDto } from './dto/create-team.dto';
@@ -201,12 +206,22 @@ export class TeamsService {
           );
         }
 
-        return transaction.teamMember.create({
+        const membership = await transaction.teamMember.create({
           data: { teamId, userId: member.id, role: TeamRole.MEMBER },
           include: {
             user: { select: { id: true, email: true, displayName: true } },
           },
         });
+
+        await transaction.teamInvitation.deleteMany({
+          where: {
+            teamId,
+            invitedUserId: member.id,
+            status: TeamInvitationStatus.PENDING,
+          },
+        });
+
+        return membership;
       });
     } catch (error) {
       if (error instanceof ConflictException) {

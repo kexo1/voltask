@@ -18,6 +18,12 @@ enum TaskStatus {
   DONE
 }
 
+enum TeamInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 model User {
   id            String       @id @default(cuid())
   email         String       @unique
@@ -28,9 +34,11 @@ model User {
   memberships   TeamMember[]
   ownedProjects Project[]    @relation("ProjectOwner")
   projectMemberships ProjectMember[]
-  createdTasks  Task[]       @relation("TaskCreator")
-  assignedTasks Task[]       @relation("TaskAssignee")
-  authSessions  AuthSession[]
+  createdTasks            Task[]           @relation("TaskCreator")
+  assignedTasks           Task[]           @relation("TaskAssignee")
+  authSessions            AuthSession[]
+  receivedTeamInvitations TeamInvitation[] @relation("TeamInvitationRecipient")
+  sentTeamInvitations     TeamInvitation[] @relation("TeamInvitationSender")
 }
 
 model AuthSession {
@@ -66,6 +74,7 @@ model Team {
   updatedAt   DateTime     @updatedAt
   members     TeamMember[]
   projects    Project[]
+  invitations TeamInvitation[]
 }
 
 model TeamMember {
@@ -137,4 +146,22 @@ model TaskDependency {
 
   @@id([taskId, dependsOnId])
   @@index([dependsOnId])
+}
+
+model TeamInvitation {
+  id            String               @id @default(cuid())
+  teamId        String
+  invitedUserId String
+  invitedById   String
+  status        TeamInvitationStatus @default(PENDING)
+  createdAt     DateTime             @default(now())
+  respondedAt   DateTime?
+  expiresAt     DateTime
+  team          Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  invitedUser   User                 @relation("TeamInvitationRecipient", fields: [invitedUserId], references: [id], onDelete: Cascade)
+  invitedBy     User                 @relation("TeamInvitationSender", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([teamId, status])
+  @@index([invitedUserId, status])
+  @@index([expiresAt])
 }
