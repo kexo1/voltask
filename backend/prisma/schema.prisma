@@ -86,6 +86,7 @@ model Project {
   teamId      String?
   name        String
   description String?
+  discordWebhookUrl String?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
   owner       User            @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)

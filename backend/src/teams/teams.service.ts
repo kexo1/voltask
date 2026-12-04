@@ -73,6 +73,7 @@ export class TeamsService {
             id: true,
             name: true,
             description: true,
+            discordWebhookUrl: true,
             createdAt: true,
             _count: { select: { members: true, tasks: true } },
           },
@@ -85,7 +86,16 @@ export class TeamsService {
     }
 
     const progress = (await this.getProgressByTeam([id], userId)).get(id)!;
-    return { ...team, progress };
+    return {
+      ...team,
+      projects: team.projects.map(
+        ({ discordWebhookUrl, ...project }) => ({
+          ...project,
+          hasDiscordWebhook: Boolean(discordWebhookUrl),
+        }),
+      ),
+      progress,
+    };
   }
 
   create(createTeamDto: CreateTeamDto, creatorId: string) {

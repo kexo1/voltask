@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -7,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, TeamRole } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { DiscordService } from '../notifications/discord.service';
 import { AddProjectMemberDto } from './dto/add-project-member.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
@@ -47,7 +49,10 @@ function accessibleProjectsWhere(userId: string): Prisma.ProjectWhereInput {
 
 @Injectable()
 export class ProjectsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly discordService: DiscordService,
+  ) {}
 
   async findAll(userId: string) {
     const projects = await this.prisma.project.findMany({
@@ -55,8 +60,9 @@ export class ProjectsService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: projectInclude,
     });
-    return projects.map(({ _count, ...project }) => ({
+    return projects.map(({ _count, discordWebhookUrl, ...project }) => ({
       ...project,
+      hasDiscordWebhook: Boolean(discordWebhookUrl),
       memberCount: _count.members,
       taskCount: _count.tasks,
     }));
@@ -72,9 +78,10 @@ export class ProjectsService {
       throw new NotFoundException(`Project "${projectId}" was not found`);
     }
 
-    const { _count, ...projectData } = project;
+    const { _count, discordWebhookUrl, ...projectData } = project;
     return {
       ...projectData,
+      hasDiscordWebhook: Boolean(discordWebhookUrl),
       memberCount: _count.members,
       taskCount: _count.tasks,
     };
@@ -137,6 +144,54 @@ export class ProjectsService {
       data: updateProjectDto,
     });
     return this.findOne(projectId, userId);
+  }
+
+  async updateWebhook(
+    projectId: string,
+    userId: string,
+    discordWebhookUrl: string | null,
+  ) {
+    await this.requireManager(projectId, userId);
+    const project = await this.prisma.project.update({
+      where: { id: projectId },
+      data: { discordWebhookUrl },
+      select: { discordWebhookUrl: true },
+    });
+    return {
+      success: true,
+      hasDiscordWebhook: Boolean(project.discordWebhookUrl),
+    };
+  }
+
+  async testWebhook(projectId: string, userId: string) {
+    await this.requireManager(projectId, userId);
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { name: true, discordWebhookUrl: true },
+    });
+    if (!project?.discordWebhookUrl) {
+      throw new ConflictException(
+        'This project has no Discord webhook configured',
+      );
+    }
+
+    const sent = await this.discordService.sendToWebhookWithResult(
+      project.discordWebhookUrl,
+      {
+        title: 'Discord webhook test',
+        fields: [
+          { name: 'Project', value: project.name },
+          { name: 'Action', value: 'Test message' },
+        ],
+      },
+    );
+    if (!sent) {
+      throw new BadGatewayException(
+        'The Discord webhook test message could not be delivered',
+      );
+    }
+
+    return { success: true };
   }
 
   async delete(projectId: string, userId: string) {
