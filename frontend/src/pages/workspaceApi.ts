@@ -3,9 +3,23 @@ import { getAuthError } from './authApi'
 
 export type Team = { id: string; name: string }
 export type WorkspaceUser = { id: string; displayName: string }
+export type TeamRole = 'OWNER' | 'MEMBER'
 export type TeamDetail = Team & {
-  members: { role: 'OWNER' | 'MEMBER'; user: WorkspaceUser }[]
+  members: { role: TeamRole; user: WorkspaceUser }[]
   projects: { id: string }[]
+}
+export type TeamInvitation = {
+  id: string
+  teamId: string
+  invitedUserId: string
+  invitedById: string
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED'
+  createdAt: string
+  respondedAt: string | null
+  expiresAt: string
+  team: { id: string; name: string; description: string | null }
+  invitedUser: WorkspaceUser & { email: string }
+  invitedBy: WorkspaceUser & { email: string }
 }
 export type ProjectMember = { userId: string; user: WorkspaceUser }
 export type Project = {
@@ -45,6 +59,71 @@ export function getTeams() {
 
 export function getTeam(id: string) {
   return requestWorkspace<TeamDetail>(`/teams/${encodeURIComponent(id)}`)
+}
+
+export function updateTeam(id: string, name: string) {
+  return requestWorkspace<Team>(`/teams/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name }),
+  })
+}
+
+export function updateTeamMemberRole(teamId: string, userId: string, role: TeamRole) {
+  return requestWorkspace<{ role: TeamRole }>(
+    `/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}/role`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    },
+  )
+}
+
+export function removeTeamMember(teamId: string, userId: string) {
+  return requestWorkspace<{ success: true }>(
+    `/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`,
+    { method: 'DELETE' },
+  )
+}
+
+export function getTeamInvitations(teamId: string) {
+  return requestWorkspace<TeamInvitation[]>(
+    `/teams/${encodeURIComponent(teamId)}/invitations`,
+  )
+}
+
+export function createTeamInvitation(teamId: string, email: string) {
+  return requestWorkspace<TeamInvitation>(
+    `/teams/${encodeURIComponent(teamId)}/invitations`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    },
+  )
+}
+
+export function cancelTeamInvitation(teamId: string, invitationId: string) {
+  return requestWorkspace<{ success: true }>(
+    `/teams/${encodeURIComponent(teamId)}/invitations/${encodeURIComponent(invitationId)}`,
+    { method: 'DELETE' },
+  )
+}
+
+export function getMyTeamInvitations() {
+  return requestWorkspace<TeamInvitation[]>('/invitations/me')
+}
+
+export function acceptTeamInvitation(invitationId: string) {
+  return requestWorkspace<{ invitation: TeamInvitation }>(
+    `/invitations/${encodeURIComponent(invitationId)}/accept`,
+    { method: 'POST' },
+  )
+}
+
+export function declineTeamInvitation(invitationId: string) {
+  return requestWorkspace<TeamInvitation>(
+    `/invitations/${encodeURIComponent(invitationId)}/decline`,
+    { method: 'POST' },
+  )
 }
 
 export function getProjects() {
