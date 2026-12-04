@@ -42,8 +42,32 @@ import TaskCard from '../features/kanban/components/TaskCard'
 import TaskCreateForm, { type TaskCreateData } from '../features/kanban/components/TaskCreateForm'
 import { COLUMNS, type Task, type TaskStatus } from '../features/kanban/types/task'
 import TaskDetailPanel from '../features/kanban/components/TaskDetailPanel'
+import { useRealtime } from '../features/realtime/useRealtime'
 
 type Props = { project: Project; userId: string }
+
+function isTaskStatus(value: unknown): value is TaskStatus {
+  return value === 'TODO' || value === 'IN_PROGRESS' || value === 'DONE'
+}
+
+function isProjectTask(value: unknown): value is ProjectTask {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'projectId' in value &&
+    typeof value.projectId === 'string' &&
+    'title' in value &&
+    typeof value.title === 'string' &&
+    'status' in value &&
+    isTaskStatus(value.status) &&
+    'description' in value &&
+    (typeof value.description === 'string' || value.description === null) &&
+    'assigneeId' in value &&
+    (typeof value.assigneeId === 'string' || value.assigneeId === null)
+  )
+}
 
 // Povolené URL musia zostať zhodné s validátorom webhooku v backende.
 function isValidDiscordWebhookUrl(value: string) {
@@ -99,6 +123,7 @@ function getDiscordRequestError(error: unknown, action: 'save' | 'delete' | 'tes
 export default function BoardPage({ project, userId }: Props) {
   const projectId = project.id
   const navigate = useNavigate()
+  const { subscribe } = useRealtime()
   const teamId = project.team?.id
   const loadTeam = useCallback(
     () => (teamId ? getTeam(teamId) : Promise.resolve(null)),
@@ -153,6 +178,75 @@ export default function BoardPage({ project, userId }: Props) {
       current = false
     }
   }, [projectId, reloadKey])
+
+  useEffect(
+    () =>
+      subscribe((event) => {
+        if (event.type === 'resync') {
+          setLoadState('loading')
+          setReloadKey((key) => key + 1)
+          return
+        }
+
+        if (event.type === 'deleted') {
+          setTasks((current) =>
+            current
+              .filter((task) => task.id !== event.taskId)
+              .map((task) => ({
+                ...task,
+                dependencies: task.dependencies?.filter(
+                  (dependency) => dependency.dependsOnId !== event.taskId,
+                ),
+                dependents: task.dependents?.filter(
+                  (dependent) => dependent.taskId !== event.taskId,
+                ),
+              })),
+          )
+          setSelectedTaskId((current) =>
+            current === event.taskId ? null : current,
+          )
+          return
+        }
+
+        if (!isProjectTask(event.task) || event.task.projectId !== projectId) {
+          setLoadState('loading')
+          setReloadKey((key) => key + 1)
+          return
+        }
+
+        const receivedTask = event.task
+        setTasks((current) => {
+          const taskExists = current.some((task) => task.id === receivedTask.id)
+          if (event.type === 'updated' && !taskExists) return current
+
+          const next = taskExists
+            ? current.map((task) =>
+                task.id === receivedTask.id ? receivedTask : task,
+              )
+            : [receivedTask, ...current]
+
+          return next.map((task) =>
+            task.id === receivedTask.id
+              ? task
+              : {
+                  ...task,
+                  dependencies: task.dependencies?.map((dependency) =>
+                    dependency.dependsOnId === receivedTask.id
+                      ? {
+                          ...dependency,
+                          dependsOn: {
+                            ...dependency.dependsOn,
+                            status: receivedTask.status,
+                          },
+                        }
+                      : dependency,
+                  ),
+                },
+          )
+        })
+      }),
+    [projectId, subscribe],
+  )
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -276,7 +370,12 @@ export default function BoardPage({ project, userId }: Props) {
     setSuccess('')
     try {
       const created = await createTask(projectId, { ...data, status: createStatus })
-      setTasks((current) => [created, ...current])
+      setTasks((current) => {
+        const alreadyReceived = current.some((task) => task.id === created.id)
+        return alreadyReceived
+          ? current.map((task) => (task.id === created.id ? created : task))
+          : [created, ...current]
+      })
       setCreateStatus(null)
     } finally {
       setIsCreating(false)

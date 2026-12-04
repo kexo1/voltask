@@ -56,20 +56,23 @@ export function RealtimeProvider({
 
     connection = connectProjectSocket(activeProjectId, {
       onStatusChange: emitStatus,
-      onTaskCreated: () => {
+      onTaskCreated: (task) => {
         listeners.forEach((listener) =>
-          listener({ type: 'created' }),
+          listener({ type: 'created', task }),
         )
       },
-      onTaskUpdated: () => {
+      onTaskUpdated: (task) => {
         listeners.forEach((listener) =>
-          listener({ type: 'updated' }),
+          listener({ type: 'updated', task }),
         )
       },
-      onTaskDeleted: () => {
+      onTaskDeleted: (event) => {
         listeners.forEach((listener) =>
-          listener({ type: 'deleted' }),
+          listener({ type: 'deleted', taskId: event.taskId }),
         )
+      },
+      onReconnected: () => {
+        listeners.forEach((listener) => listener({ type: 'resync' }))
       },
     })
 

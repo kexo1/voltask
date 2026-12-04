@@ -5,6 +5,8 @@ import './RealtimeStatus.css'
 
 function eventMessage(event: RealtimeTaskEvent): string {
   switch (event.type) {
+    case 'resync':
+      return ''
     case 'created':
       return 'Nová úloha bola vytvorená'
     case 'updated':
@@ -26,9 +28,11 @@ export function RealtimeNotifications() {
     if (!activeProjectId) return
 
     const unsubscribe = subscribe((event) => {
+      const message = eventMessage(event)
+      if (!message) return
       setNotification({
         projectId: activeProjectId,
-        message: eventMessage(event),
+        message,
       })
       if (timeoutRef.current !== null) {
         window.clearTimeout(timeoutRef.current)

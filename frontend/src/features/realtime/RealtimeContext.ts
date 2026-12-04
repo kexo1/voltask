@@ -7,9 +7,9 @@ export type RealtimeStatus =
   | 'error'
 
 export type RealtimeTaskEvent =
-  | { type: 'created' }
-  | { type: 'updated' }
-  | { type: 'deleted' }
+  | { type: 'created' | 'updated'; task: unknown }
+  | { type: 'deleted'; taskId: string }
+  | { type: 'resync' }
 
 export type RealtimeListener = (event: RealtimeTaskEvent) => void
 
