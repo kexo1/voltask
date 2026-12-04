@@ -1,8 +1,55 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { isValidDiscordWebhookUrl } from './discord-webhook-url.validator';
+
+export interface DiscordEmbed {
+  title?: string;
+  description?: string;
+  color?: number;
+  fields?: Array<{
+    name: string;
+    value: string;
+    inline?: boolean;
+  }>;
+}
 
 @Injectable()
 export class DiscordService {
   private readonly logger = new Logger(DiscordService.name);
+
+  async sendToWebhook(url: string, embed: DiscordEmbed): Promise<void> {
+    await this.sendToWebhookWithResult(url, embed);
+  }
+
+  async sendToWebhookWithResult(
+    url: string,
+    embed: DiscordEmbed,
+  ): Promise<boolean> {
+    if (!isValidDiscordWebhookUrl(url)) {
+      this.logger.warn('Discord webhook URL was rejected by validation');
+      return false;
+    }
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ embeds: [embed] }),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) {
+        this.logger.error(
+          `Discord webhook returned status ${response.status}`,
+        );
+        return false;
+      }
+
+      return true;
+    } catch {
+      this.logger.error('Discord webhook request failed');
+      return false;
+    }
+  }
 
   async send(message: string): Promise<void> {
     const url = process.env.DISCORD_WEBHOOK_URL;
@@ -16,12 +63,13 @@ export class DiscordService {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: message }),
+        redirect: 'manual',
       });
       if (!response.ok) {
         this.logger.error(`Discord webhook vrátil stav ${response.status}`);
       }
-    } catch (error) {
-      this.logger.error('Odoslanie na Discord zlyhalo', error as Error);
+    } catch {
+      this.logger.error('Odoslanie na Discord zlyhalo');
     }
   }
 }

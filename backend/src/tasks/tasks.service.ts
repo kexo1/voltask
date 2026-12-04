@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
@@ -11,10 +12,19 @@ import { TaskStatus } from '../generated/prisma/enums';
 import { PrismaService } from '../database/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { ProjectsService } from '../projects/projects.service';
+import {
+  DiscordService,
+  type DiscordEmbed,
+} from '../notifications/discord.service';
 
 const MAX_TASKS_PER_PROJECT = 500;
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 50;
+
+type TaskWebhookAction =
+  | { type: 'created' }
+  | { type: 'status'; from: TaskStatus; to: TaskStatus }
+  | { type: 'assignee'; assigneeId: string | null };
 
 const taskInclude = {
   dependencies: {
@@ -39,10 +49,13 @@ const taskInclude = {
 
 @Injectable()
 export class TasksService {
+  private readonly logger = new Logger(TasksService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly projectsService: ProjectsService,
     private readonly eventsGateway: EventsGateway,
+    private readonly discordService: DiscordService,
   ) {}
 
   async findAll(
@@ -116,6 +129,7 @@ export class TasksService {
     });
 
     this.eventsGateway.emitToProject(task.projectId, 'task:created', task);
+    this.notifyTaskWebhook(task, creatorId, { type: 'created' });
 
     return task;
   }
@@ -133,7 +147,7 @@ export class TasksService {
       );
     }
 
-    const updatedTask = await this.prisma.$transaction(async (transaction) => {
+    const result = await this.prisma.$transaction(async (transaction) => {
       await this.lockProject(transaction, updateTaskDto.projectId);
       await this.projectsService.requireAccess(
         updateTaskDto.projectId,
@@ -143,7 +157,7 @@ export class TasksService {
 
       const existing = await transaction.task.findFirst({
         where: { id, projectId: updateTaskDto.projectId },
-        select: { id: true },
+        select: { id: true, status: true, assigneeId: true },
       });
       if (!existing) {
         throw new NotFoundException(`Task "${id}" was not found`);
@@ -157,7 +171,7 @@ export class TasksService {
         );
       }
 
-      return transaction.task.update({
+      const task = await transaction.task.update({
         where: { id },
         data: {
           ...(updateTaskDto.title !== undefined
@@ -175,13 +189,32 @@ export class TasksService {
         },
         include: taskInclude,
       });
+      return {
+        task,
+        previousStatus: existing.status,
+        previousAssigneeId: existing.assigneeId,
+      };
     });
+    const updatedTask = result.task;
 
     this.eventsGateway.emitToProject(
       updatedTask.projectId,
       'task:updated',
       updatedTask,
     );
+    if (result.previousStatus !== updatedTask.status) {
+      this.notifyTaskWebhook(updatedTask, userId, {
+        type: 'status',
+        from: result.previousStatus,
+        to: updatedTask.status,
+      });
+    }
+    if (result.previousAssigneeId !== updatedTask.assigneeId) {
+      this.notifyTaskWebhook(updatedTask, userId, {
+        type: 'assignee',
+        assigneeId: updatedTask.assigneeId,
+      });
+    }
 
     return updatedTask;
   }
@@ -195,7 +228,7 @@ export class TasksService {
     await this.projectsService.requireAccess(projectId, userId);
     const task = await this.prisma.task.findFirst({
       where: { id, projectId },
-      select: { id: true },
+      select: { id: true, status: true },
     });
 
     if (!task) {
@@ -213,6 +246,13 @@ export class TasksService {
       'task:updated',
       updatedTask,
     );
+    if (task.status !== updatedTask.status) {
+      this.notifyTaskWebhook(updatedTask, userId, {
+        type: 'status',
+        from: task.status,
+        to: updatedTask.status,
+      });
+    }
 
     return updatedTask;
   }
@@ -372,6 +412,80 @@ export class TasksService {
     }
 
     return false;
+  }
+
+  private notifyTaskWebhook(
+    task: { title: string; projectId: string },
+    actorId: string,
+    action: TaskWebhookAction,
+  ): void {
+    void this.sendTaskWebhookNotification(task, actorId, action).catch(() => {
+      this.logger.error('Task webhook notification could not be prepared');
+    });
+  }
+
+  private async sendTaskWebhookNotification(
+    task: { title: string; projectId: string },
+    actorId: string,
+    action: TaskWebhookAction,
+  ): Promise<void> {
+    const project = await this.prisma.project.findUnique({
+      where: { id: task.projectId },
+      select: { name: true, discordWebhookUrl: true },
+    });
+    if (!project?.discordWebhookUrl) {
+      return;
+    }
+
+    const [actor, assignee] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: actorId },
+        select: { displayName: true },
+      }),
+      action.type === 'assignee' && action.assigneeId
+        ? this.prisma.user.findUnique({
+            where: { id: action.assigneeId },
+            select: { displayName: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    if (!actor) {
+      throw new Error('Task webhook actor was not found');
+    }
+
+    let actionDescription: string;
+    let color: number | undefined;
+    switch (action.type) {
+      case 'created':
+        actionDescription = 'Úloha bola vytvorená';
+        break;
+      case 'status':
+        actionDescription = `Zmena stavu z ${action.from} na ${action.to}`;
+        if (action.to === TaskStatus.DONE) {
+          color = 0x2ecc71;
+        }
+        break;
+      case 'assignee':
+        actionDescription = action.assigneeId
+          ? `Nový riešiteľ: ${assignee?.displayName ?? 'Neznámy používateľ'}`
+          : 'Riešiteľ bol odobratý';
+        break;
+    }
+
+    const embed: DiscordEmbed = {
+      title: task.title,
+      color,
+      fields: [
+        { name: 'Projekt', value: project.name },
+        { name: 'Akcia', value: actionDescription },
+        { name: 'Zmenil', value: actor.displayName },
+      ],
+    };
+    await this.discordService.sendToWebhook(
+      project.discordWebhookUrl,
+      embed,
+    );
   }
 
   private async ensureProjectMember(

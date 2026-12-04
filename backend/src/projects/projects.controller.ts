@@ -15,6 +15,7 @@ import type { AuthenticatedUser } from '../auth/auth.types';
 import { AddProjectMemberDto } from './dto/add-project-member.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import { UpdateProjectWebhookDto } from './dto/update-project-webhook.dto';
 import { ProjectsService } from './projects.service';
 
 @Controller('projects')
@@ -50,6 +51,27 @@ export class ProjectsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.projectsService.update(id, user.id, updateProjectDto);
+  }
+
+  @Patch(':id/webhook')
+  updateWebhook(
+    @Param('id') id: string,
+    @Body() updateWebhookDto: UpdateProjectWebhookDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.projectsService.updateWebhook(
+      id,
+      user.id,
+      updateWebhookDto.discordWebhookUrl,
+    );
+  }
+
+  @Post(':id/webhook/test')
+  testWebhook(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.projectsService.testWebhook(id, user.id);
   }
 
   @Delete(':id')

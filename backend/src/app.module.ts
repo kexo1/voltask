@@ -5,7 +5,6 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { EventsModule } from './events/events.module';
-import { DiscordService } from './notifications/discord.service';
 import { TeamsModule } from './teams/teams.module';
 import { InvitationsModule } from './invitations/invitations.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -29,7 +28,6 @@ import { ProjectsModule } from './projects/projects.module';
   ],
   controllers: [HealthController],
   providers: [
-    DiscordService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })

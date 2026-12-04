@@ -36,6 +36,7 @@ Response `200`:
         }
       }
     ],
+    "hasDiscordWebhook": false,
     "memberCount": 1,
     "taskCount": 0
   }
@@ -79,6 +80,29 @@ Request:
 
 `description: null` vymaže opis. Response `200` je aktualizovaný objekt
 projektu rovnakého tvaru ako `GET /api/projects/:id`.
+
+Odpovede projektov vrátane projektov vnorených v `GET /api/teams/:id`
+obsahujú `hasDiscordWebhook`; samotná URL sa nevracia žiadnemu používateľovi.
+
+### `PATCH /api/projects/:id/webhook`
+
+Vlastník osobného projektu alebo vlastník príslušného tímu môže nastaviť alebo
+odstrániť Discord webhook.
+
+Request:
+
+```json
+{ "discordWebhookUrl": "https://discord.com/api/webhooks/<id>/<token>" }
+```
+
+Povolené sú iba HTTPS webhook URL na `discord.com` alebo `discordapp.com`.
+`discordWebhookUrl: null` webhook odstráni. Response `200` obsahuje iba
+`{ "success": true, "hasDiscordWebhook": true }`; URL sa nevracia.
+
+### `POST /api/projects/:id/webhook/test`
+
+Vlastník projektu odošle testovaciu embed správu. Bez nakonfigurovanej URL
+vráti `409`; pri nedoručení cez Discord vráti `502` bez zverejnenia URL.
 
 ### `DELETE /api/projects/:id`
 
@@ -178,6 +202,8 @@ Request:
 
 `description`, `status` a `assigneeId` sú voliteľné; predvolený stav je `TODO`.
 Response `201` je vytvorená úloha uvedeného tvaru.
+Po úspešnom uložení sa prípadná notifikácia odošle na webhook projektu
+asynchrónne; jej zlyhanie nemení odpoveď API.
 
 ### `PATCH /api/tasks/:id`
 
@@ -198,6 +224,7 @@ Request:
 
 Response `200` je aktualizovaná úloha vrátane závislostí. Po uložení server
 emituje WebSocket event `task:updated`.
+Zmena stavu a riešiteľa môže po uložení vyvolať asynchrónnu Discord notifikáciu.
 
 ### `PATCH /api/tasks/:id/status`
 
