@@ -819,6 +819,102 @@
                             <th scope="rowgroup" colspan="4"><span class="week-heading-content"><span>7.
                                         týždeň</span><span class="week-date">30. 11. – 6. 12. 2026</span></span></th>
                         </tr>
+                        <tr class="day-heading">
+                            <th scope="row" colspan="4">4. december 2026</th>
+                        </tr>
+                        <tr>
+                            <td>Martin Polanský (vedúci tímu)</td>
+                            <td>
+                                <p>Systém pozvánok do tímov na backende.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/pozvanky-do-timov-backend</code>.</li>
+                                        <li>Pridal Prisma model <code>TeamInvitation</code> a migráciu.</li>
+                                        <li>Vytvoril <code>InvitationsModule</code> s endpointmi pre tímové aj osobné pozvánky.</li>
+                                        <li>Ošetril oprávnenia vlastníka tímu, duplicitné pozvánky, expiráciu pozvánky (410) a limity členstva so slovenskými chybovými hláškami.</li>
+                                        <li>Doplnil API dokumentáciu pre pozvánky do tímov.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Backend pozvánok do tímov je hotový a zdokumentovaný, frontend sa naň môže napojiť.</td>
+                            <td>4. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Peter Lužák</td>
+                            <td>
+                                <p>Frontend závislostí úloh.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/zavislosti-uloh-frontend</code>.</li>
+                                        <li>Pridal označenie blokovaných úloh ikonou zámku a vizuálne ich odlíšil v Kanban tabuľke.</li>
+                                        <li>Doplnil upozornenie pri pokuse presunúť blokovanú úlohu.</li>
+                                        <li>V detaile úlohy zobrazil stavy prerekvizít a pridal sekciu „Blokuje úlohy“.</li>
+                                        <li>Umožnil preklikávanie medzi detailmi súvisiacich úloh.</li>
+                                        <li>Pridal prepínač medzi Kanban tabuľou a grafom závislostí.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Závislosti úloh sú v aplikácii viditeľné v karte, v detaile úlohy aj v grafe.</td>
+                            <td>4. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Matúš Tóth</td>
+                            <td>
+                                <p>Discord webhooky pre projekty na backende.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/discord-webhook-projekty</code>.</li>
+                                        <li>Pridal URL webhooku do modelu <code>Project</code> a vytvoril migráciu.</li>
+                                        <li>Pridal validáciu URL proti SSRF a skryl URL v API odpovediach.</li>
+                                        <li>Pridal endpointy len pre vlastníka projektu na nastavenie a test webhooku.</li>
+                                        <li>Pridal Discord notifikácie pri vytvorení a úpravách úloh a aktualizoval API dokumentáciu.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Projekty posielajú udalosti o úlohách na vlastný Discord kanál a URL webhooku sa nezobrazuje v odpovediach API.</td>
+                            <td>4. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Michal Trebichalský</td>
+                            <td>
+                                <p>Pozvánky a správa členov tímu vo frontende.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Pripravil vetvu <code>feature/pozvanky-a-clenovia-frontend</code>.</li>
+                                        <li>Po aktualizácii z <code>develop</code> overil backendový kontrakt pozvánok: odoslanie, zoznam čakajúcich, zrušenie, moje pozvánky, prijatie a odmietnutie.</li>
+                                        <li>Rozšíril typy a API volania v <code>workspaceApi.ts</code>.</li>
+                                        <li>V <code>TeamsPage.tsx</code> a <code>TeamManagementModal.tsx</code> doplnil úpravu názvu tímu, pozývanie e-mailom, zoznam a rušenie čakajúcich pozvánok, zmenu rolí a odstránenie členov.</li>
+                                        <li>Pridal sekciu „Moje pozvánky“ s prijatím a odmietnutím v <code>MyTeamInvitations.tsx</code>.</li>
+                                        <li>Ošetril rizikové akcie (nemožno odstrániť seba ani posledného vlastníka tímu) a doplnil stavy načítania, chyby a prázdne zoznamy.</li>
+                                        <li>Frontend lint a build prešli a manuálny end-to-end test v izolovanom prostredí potvrdil hlavné toky.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Pozvánky a správa členov tímu fungujú vo frontende; zmeny sú lokálne na feature vetve a treba dokončiť push.</td>
+                            <td>4. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Juraj Vozárik</td>
+                            <td>
+                                <p>Nastavenie Discord webhooku vo frontende, oprava overflow menu a preklad chybových hlášok.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvy <code>feature/discord-webhook-ui</code> a <code>fix/overflow-menu-prekryvanie</code>.</li>
+                                        <li>Pridal pole na webhook URL pre vlastníka projektu s uložením, odstránením a odoslaním testovacej správy a so spätnou väzbou pri úspechu aj chybe.</li>
+                                        <li>Opravil prekrývanie overflow menu pri tímoch a projektoch a skontroloval správanie pri hoveri a na mobilnej šírke.</li>
+                                        <li>Preložil chybové hlášky pri práci s tímami, projektmi a úlohami a hlášky pre CSRF, WebSocket, Discord webhook a limit požiadaviek.</li>
+                                        <li>Upravil hlášku pri presune zablokovanej úlohy; predvolené validačné hlášky a interné logy ponechal bez zmeny.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Vlastník projektu si nastaví Discord webhook v aplikácii, overflow menu sa neprekrýva a chybové hlášky sú v slovenčine.</td>
+                            <td>4. 12. 2026</td>
+                        </tr>
                         <tr>
                             <td>Tím</td>
                             <td>Učiteľský prehľad tímov a úloh.</td>
