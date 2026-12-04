@@ -103,7 +103,7 @@ export class TasksService {
       });
       if (taskCount >= MAX_TASKS_PER_PROJECT) {
         throw new ConflictException(
-          `A project cannot have more than ${MAX_TASKS_PER_PROJECT} tasks`,
+          `Projekt môže mať najviac ${MAX_TASKS_PER_PROJECT} úloh.`,
         );
       }
 
@@ -143,7 +143,7 @@ export class TasksService {
 
     if (!hasChanges) {
       throw new BadRequestException(
-        'At least one task field must be provided',
+        'Je potrebné zadať aspoň jedno pole úlohy.',
       );
     }
 
@@ -160,7 +160,7 @@ export class TasksService {
         select: { id: true, status: true, assigneeId: true },
       });
       if (!existing) {
-        throw new NotFoundException(`Task "${id}" was not found`);
+        throw new NotFoundException(`Úloha "${id}" sa nenašla.`);
       }
 
       if (typeof updateTaskDto.assigneeId === 'string') {
@@ -232,7 +232,7 @@ export class TasksService {
     });
 
     if (!task) {
-      throw new NotFoundException(`Task "${id}" was not found`);
+      throw new NotFoundException(`Úloha "${id}" sa nenašla.`);
     }
 
     const updatedTask = await this.prisma.task.update({
@@ -277,10 +277,12 @@ export class TasksService {
       });
 
       if (!tasks.some((t) => t.id === taskId)) {
-        throw new NotFoundException(`Task "${taskId}" was not found`);
+        throw new NotFoundException(`Úloha "${taskId}" sa nenašla.`);
       }
       if (!tasks.some((t) => t.id === dependsOnId)) {
-        throw new NotFoundException(`Task "${dependsOnId}" was not found`);
+        throw new NotFoundException(
+          `Úloha "${dependsOnId}" sa nenašla.`,
+        );
       }
 
       const existing = await transaction.taskDependency.findUnique({
@@ -336,7 +338,7 @@ export class TasksService {
         select: { id: true },
       });
       if (!task) {
-        throw new NotFoundException(`Task "${taskId}" was not found`);
+        throw new NotFoundException(`Úloha "${taskId}" sa nenašla.`);
       }
 
       const deleted = await transaction.taskDependency.deleteMany({
@@ -368,7 +370,7 @@ export class TasksService {
       select: { id: true },
     });
     if (!task) {
-      throw new NotFoundException(`Task "${id}" was not found`);
+      throw new NotFoundException(`Úloha "${id}" sa nenašla.`);
     }
     await this.prisma.task.delete({ where: { id } });
 
@@ -505,7 +507,7 @@ export class TasksService {
 
     if (!assigneeMembership) {
       throw new BadRequestException(
-        'Assignee must be a member of this project',
+        'Riešiteľ musí byť členom tohto projektu.',
       );
     }
   }
@@ -518,7 +520,7 @@ export class TasksService {
       SELECT "id" FROM "Project" WHERE "id" = ${projectId} FOR UPDATE
     `;
     if (projects.length === 0) {
-      throw new NotFoundException(`Project "${projectId}" was not found`);
+      throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
     }
   }
 }

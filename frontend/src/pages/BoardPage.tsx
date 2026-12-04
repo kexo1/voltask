@@ -228,7 +228,7 @@ export default function BoardPage({ project, userId }: Props) {
     if (blockedCount > 0 && (newStatus === 'IN_PROGRESS' || newStatus === 'DONE')) {
       setSuccess('')
       setError(
-        `Úlohu nie je možné presunúť do ${newStatus === 'DONE' ? 'Done' : 'In Progress'}, pretože má ${blockedCount} nedokončené závislosti.`,
+        `Úlohu nie je možné presunúť do stavu ${newStatus === 'DONE' ? 'Dokončené' : 'Prebieha'}, pretože má ${blockedCount} nedokončené závislosti.`,
       )
       return
     }
