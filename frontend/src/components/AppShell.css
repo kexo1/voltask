@@ -662,6 +662,11 @@ html body .auth-page .auth-form__field input:focus {
   color: var(--color-error-text);
 }
 
+.app-overflow-menu__item--delete-project {
+  margin-top: 0;
+  border-top: 0;
+}
+
 .app-overflow-menu__item--danger:not(:disabled):hover {
   background: var(--color-error-bg-soft);
   color: var(--color-error);

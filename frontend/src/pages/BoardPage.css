@@ -213,6 +213,28 @@
   cursor: wait;
 }
 
+.task-card--blocked {
+  border-color: var(--color-error-border);
+  background: var(--color-error-bg-soft);
+}
+
+.task-card__blocked-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 8px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.task-card__blocked-badge .app-icon {
+  font-size: 13px;
+}
+
 /* Stavové hláska pod nástenkou. */
 .board__status {
   max-width: 1180px;
@@ -327,6 +349,41 @@
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-sm);
   font-size: 13px;
+}
+
+.task-detail-panel__task-link {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.task-detail-panel__task-link span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-detail-panel__task-link:hover {
+  color: var(--color-focus-hover);
+  text-decoration: underline;
+}
+
+.task-detail-panel__task-status {
+  flex: 0 0 auto;
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .task-detail-panel__delete {

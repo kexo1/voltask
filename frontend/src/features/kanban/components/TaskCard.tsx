@@ -1,6 +1,7 @@
 // Import the hook that makes a card draggable.
 import { useDraggable } from '@dnd-kit/core'
 import gripIcon from '../../../assets/icons/grip.svg'
+import lockIcon from '../../../assets/icons/lock.svg'
 import AppIcon from '../../../components/AppIcon'
 // Import the task type.
 import type { Task } from '../types/task'
@@ -27,6 +28,10 @@ export default function TaskCard({ task, isOverlay = false, disabled = false }: 
   if (isDragging) classes.push('task-card--dragging')
   if (isOverlay) classes.push('task-card--overlay')
   if (disabled) classes.push('task-card--disabled')
+  const blockedCount = (task.dependencies ?? []).filter(
+    ({ dependsOn }) => dependsOn.status !== 'DONE',
+  ).length
+  if (blockedCount > 0) classes.push('task-card--blocked')
 
   return (
     <div
@@ -43,6 +48,12 @@ export default function TaskCard({ task, isOverlay = false, disabled = false }: 
         <h3>{task.title}</h3>
         <AppIcon src={gripIcon} />
       </div>
+      {blockedCount > 0 && (
+        <span className="task-card__blocked-badge" aria-label={`Blokované, ${blockedCount} nedokončené závislosti`}>
+          <AppIcon src={lockIcon} />
+          Blokované ({blockedCount})
+        </span>
+      )}
       {task.description && <p>{task.description}</p>}
       {task.assignee ? (
         <span

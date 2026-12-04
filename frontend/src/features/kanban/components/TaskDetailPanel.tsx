@@ -20,6 +20,18 @@ type Props = {
   onUpdateTask: (data: TaskUpdateData) => Promise<void>
   onAddDependency: (dependsOnId: string) => Promise<void>
   onRemoveDependency: (dependsOnId: string) => Promise<void>
+  onSelectTask: (taskId: string) => void
+}
+
+function getTaskStatusLabel(status: TaskStatus) {
+  switch (status) {
+    case 'IN_PROGRESS':
+      return 'In Progress'
+    case 'DONE':
+      return 'Done'
+    default:
+      return 'To Do'
+  }
 }
 
 export default function TaskDetailPanel({
@@ -35,6 +47,7 @@ export default function TaskDetailPanel({
   onUpdateTask,
   onAddDependency,
   onRemoveDependency,
+  onSelectTask,
 }: Props) {
   const closeButton = useRef<HTMLButtonElement>(null)
   const taskId = task?.id
@@ -217,9 +230,16 @@ export default function TaskDetailPanel({
           <ul className="task-detail-panel__dependency-list">
             {dependencies.map((dep) => (
               <li key={dep.dependsOnId}>
-                <span>
-                  {dep.dependsOn.title} ({dep.dependsOn.status})
-                </span>
+                <button
+                  type="button"
+                  className="task-detail-panel__task-link"
+                  onClick={() => onSelectTask(dep.dependsOn.id)}
+                >
+                  <span>{dep.dependsOn.title}</span>
+                  <span className="task-detail-panel__task-status">
+                    {getTaskStatusLabel(dep.dependsOn.status)}
+                  </span>
+                </button>
                 <button
                   type="button"
                   className="app-button app-button--icon app-button--danger"
@@ -259,6 +279,30 @@ export default function TaskDetailPanel({
               Pridať závislosť
             </button>
           </form>
+        )}
+      </section>
+
+      <section className="task-detail-panel__dependencies" aria-label="Úlohy blokované touto úlohou">
+        <h3>Blokuje úlohy</h3>
+        {(task.dependents ?? []).length === 0 ? (
+          <p className="task-detail-panel__note">Táto úloha neblokuje žiadne ďalšie úlohy.</p>
+        ) : (
+          <ul className="task-detail-panel__dependency-list">
+            {(task.dependents ?? []).map((dependent) => (
+              <li key={dependent.taskId}>
+                <button
+                  type="button"
+                  className="task-detail-panel__task-link"
+                  onClick={() => onSelectTask(dependent.task.id)}
+                >
+                  <span>{dependent.task.title}</span>
+                  <span className="task-detail-panel__task-status">
+                    {getTaskStatusLabel(dependent.task.status)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

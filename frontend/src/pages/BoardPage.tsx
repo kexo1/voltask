@@ -156,6 +156,17 @@ export default function BoardPage({ project, userId }: Props) {
       return
     }
 
+    const blockedCount = (previousTask.dependencies ?? []).filter(
+      ({ dependsOn }) => dependsOn.status !== 'DONE',
+    ).length
+    if (blockedCount > 0 && (newStatus === 'IN_PROGRESS' || newStatus === 'DONE')) {
+      setSuccess('')
+      setError(
+        `Úlohu nie je možné presunúť do ${newStatus === 'DONE' ? 'Done' : 'In Progress'}, pretože má ${blockedCount} nedokončené závislosti.`,
+      )
+      return
+    }
+
     setError('')
     setPendingTaskIds((ids) => new Set(ids).add(taskId))
 
@@ -165,11 +176,17 @@ export default function BoardPage({ project, userId }: Props) {
 
     try {
       const saved = await updateTaskStatus(projectId, taskId, newStatus)
-      if (saved.status !== newStatus) {
-        setTasks((current) =>
-          current.map((task) => (task.id === taskId ? { ...task, status: saved.status } : task)),
-        )
-      }
+      setTasks((current) => current.map((task) => {
+        if (task.id === taskId) return saved
+        return {
+          ...task,
+          dependencies: task.dependencies?.map((dependency) =>
+            dependency.dependsOnId === taskId
+              ? { ...dependency, dependsOn: { ...dependency.dependsOn, status: saved.status } }
+              : dependency,
+          ),
+        }
+      }))
     } catch (saveError: unknown) {
       setTasks((current) =>
         current.map((task) =>
@@ -335,7 +352,7 @@ export default function BoardPage({ project, userId }: Props) {
           {canDeleteProject && (
             <OverflowMenu label="Ďalšie možnosti projektu">
               <button
-                className="app-overflow-menu__item app-overflow-menu__item--danger"
+                className="app-overflow-menu__item app-overflow-menu__item--danger app-overflow-menu__item--delete-project"
                 type="button"
                 onClick={() => {
                   setDeleteProjectError('')
@@ -481,6 +498,10 @@ export default function BoardPage({ project, userId }: Props) {
         onRemoveDependency={(dependsOnId) =>
           selectedTask ? handleRemoveDependency(selectedTask.id, dependsOnId) : Promise.resolve()
         }
+        onSelectTask={(taskId) => {
+          setError('')
+          setSelectedTaskId(taskId)
+        }}
       />
 
       {deleteProjectOpen && (
