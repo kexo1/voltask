@@ -1,9 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import plusIcon from '../assets/icons/plus.svg'
+import AppIcon from '../components/AppIcon'
 import Modal from '../components/Modal'
+import OverflowMenu from '../components/OverflowMenu'
 import WorkspaceLoad from '../components/WorkspaceLoad'
+import MyTeamInvitations from './MyTeamInvitations'
+import TeamManagementModal from './TeamManagementModal'
 import { useWorkspaceData } from './useWorkspaceData'
-import { getTeam, getTeams, requestWorkspace, type Team } from './workspaceApi'
+import { getTeam, getTeams, requestWorkspace, type Team, type TeamDetail } from './workspaceApi'
 
 async function loadTeams() {
   const teams = await getTeams()
@@ -11,7 +16,7 @@ async function loadTeams() {
 }
 
 export default function TeamsPage({ userId }: { userId: string }) {
-  const { state, reload } = useWorkspaceData(loadTeams)
+  const { state, setState, reload } = useWorkspaceData(loadTeams)
   const [action, setAction] = useState<{ type: 'create' } | { type: 'delete'; team: Team } | null>(
     null,
   )
@@ -19,6 +24,7 @@ export default function TeamsPage({ userId }: { userId: string }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [busy, setBusy] = useState(false)
+  const [managedTeam, setManagedTeam] = useState<TeamDetail | null>(null)
   const isDeleting = action?.type === 'delete'
   const submitLabel = isDeleting ? 'Odstrániť tím' : 'Vytvoriť tím'
   const pendingLabel = isDeleting ? 'Odstraňujem…' : 'Vytváram…'
@@ -60,17 +66,26 @@ export default function TeamsPage({ userId }: { userId: string }) {
     }
   }
 
+  function updateManagedTeam(team: TeamDetail) {
+    setManagedTeam(team)
+    setState((current) =>
+      current.status === 'ready'
+        ? { ...current, data: current.data.map((item) => (item.id === team.id ? team : item)) }
+        : current,
+    )
+  }
+
   return (
     <section className="app-page">
       <div className="app-page__heading">
         <h1>Tímy</h1>
         <button
-          className="app-button app-button--icon"
+          className="app-button"
           type="button"
-          aria-label="Vytvoriť tím"
           onClick={() => open({ type: 'create' })}
         >
-          <span aria-hidden="true">+</span>
+          <AppIcon src={plusIcon} />
+          Vytvoriť tím
         </button>
       </div>
       {success && (
@@ -78,31 +93,67 @@ export default function TeamsPage({ userId }: { userId: string }) {
           {success}
         </p>
       )}
+      <MyTeamInvitations onResolved={reload} />
       {state.status === 'loading' && <WorkspaceLoad onRetry={reload} />}
       {state.status === 'error' && <WorkspaceLoad message={state.message} onRetry={reload} />}
       {state.status === 'ready' &&
         (state.data.length ? (
           <ul className="app-page__team-list">
-            {state.data.map((team) => (
-              <li key={team.id} className="app-page__team-item">
-                <Link
-                  className="app-page__team-link"
-                  to={`/projects?team=${encodeURIComponent(team.id)}`}
-                >
-                  {team.name}
-                </Link>
-                {team.members.some(({ role, user }) => role === 'OWNER' && user.id === userId) && (
-                  <button
-                    className="app-button app-button--icon app-button--danger"
-                    type="button"
-                    aria-label={`Odstrániť tím ${team.name}`}
-                    onClick={() => open({ type: 'delete', team })}
+            {state.data.map((team) => {
+              const isOwner = team.members.some(
+                ({ role, user }) => role === 'OWNER' && user.id === userId,
+              )
+              return (
+                <li key={team.id} className="app-page__team-item">
+                  <Link
+                    className="app-page__team-link"
+                    to={`/projects?team=${encodeURIComponent(team.id)}`}
                   >
-                    <span aria-hidden="true">🗑︎</span>
-                  </button>
-                )}
-              </li>
-            ))}
+                    <span className="app-page__team-title">{team.name}</span>
+                    <span className="app-page__team-summary">
+                      <span className="app-page__team-members" aria-label={`${team.members.length} členov`}>
+                        {team.members.slice(0, 4).map(({ user }) => (
+                          <span
+                            key={user.id}
+                            className="app-page__team-avatar"
+                            aria-hidden="true"
+                            title={user.displayName}
+                          >
+                            {user.displayName
+                              .trim()
+                              .split(/\s+/)
+                              .slice(0, 2)
+                              .map((part) => part[0])
+                              .join('')
+                              .toUpperCase()}
+                          </span>
+                        ))}
+                      </span>
+                      <span>{team.members.length} členov</span>
+                      <span>{team.projects.length} projektov</span>
+                    </span>
+                  </Link>
+                  {isOwner && (
+                    <OverflowMenu label={`Možnosti tímu ${team.name}`}>
+                      <button
+                        className="app-overflow-menu__item"
+                        type="button"
+                        onClick={() => setManagedTeam(team)}
+                      >
+                        Spravovať tím
+                      </button>
+                      <button
+                        className="app-overflow-menu__item app-overflow-menu__item--danger"
+                        type="button"
+                        onClick={() => open({ type: 'delete', team })}
+                      >
+                        Odstrániť tím
+                      </button>
+                    </OverflowMenu>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         ) : (
           <p>Zatiaľ nie ste členom žiadneho tímu.</p>
@@ -147,11 +198,20 @@ export default function TeamsPage({ userId }: { userId: string }) {
                 type="submit"
                 disabled={busy}
               >
+                {action.type === 'create' && <AppIcon src={plusIcon} />}
                 {busy ? pendingLabel : submitLabel}
               </button>
             </div>
           </form>
         </Modal>
+      )}
+      {managedTeam && (
+        <TeamManagementModal
+          team={managedTeam}
+          userId={userId}
+          onTeamUpdated={updateManagedTeam}
+          onClose={() => setManagedTeam(null)}
+        />
       )}
     </section>
   )

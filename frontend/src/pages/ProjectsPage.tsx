@@ -1,14 +1,16 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import plusIcon from '../assets/icons/plus.svg'
+import AppIcon from '../components/AppIcon'
 import Modal from '../components/Modal'
 import ProjectList from '../components/ProjectList'
 import ProjectsBackLink from '../components/ProjectsBackLink'
 import WorkspaceLoad from '../components/WorkspaceLoad'
+import { loadProjectsAndTasks } from './projectTaskData'
 import { useWorkspaceData } from './useWorkspaceData'
 import {
-  deleteProject,
   getOwnedTeams,
-  getProjects,
+  getTeam,
   projectBoardPath,
   requestWorkspace,
   type Project,
@@ -16,18 +18,20 @@ import {
 
 function CreateProject({
   userId,
-  personal,
+  personal = false,
+  contextTeamId,
   onClose,
   onCreated,
 }: {
   userId: string
-  personal: boolean
+  personal?: boolean
+  contextTeamId?: string
   onClose: () => void
   onCreated: (project: Project) => void
 }) {
   const loadTeams = useCallback(
-    () => (personal ? Promise.resolve([]) : getOwnedTeams(userId)),
-    [personal, userId],
+    () => (personal || contextTeamId ? Promise.resolve([]) : getOwnedTeams(userId)),
+    [contextTeamId, personal, userId],
   )
   const { state, reload } = useWorkspaceData(loadTeams)
   const [name, setName] = useState('')
@@ -52,7 +56,7 @@ function CreateProject({
         body: JSON.stringify({
           name: name.trim(),
           description: description.trim() || undefined,
-          teamId: teamId || undefined,
+          teamId: contextTeamId || teamId || undefined,
         }),
       })
       onCreated(project)
@@ -63,8 +67,8 @@ function CreateProject({
     }
   }
 
-  return (
-    <Modal labelId="create-project-title" busy={busy} onClose={onClose}>
+  const content = (
+    <>
       <h2 id="create-project-title" className="app-card__title">
         {personal ? 'Vytvoriť osobný projekt' : 'Vytvoriť projekt'}
       </h2>
@@ -72,6 +76,7 @@ function CreateProject({
         <label htmlFor="project-name">Názov projektu</label>
         <input
           id="project-name"
+          autoFocus={Boolean(contextTeamId)}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
@@ -87,7 +92,7 @@ function CreateProject({
           rows={4}
           disabled={busy}
         />
-        {!personal && (
+        {!personal && !contextTeamId && (
           <>
             <label htmlFor="project-team">Tím (voliteľný)</label>
             <select
@@ -118,7 +123,8 @@ function CreateProject({
         )}
         <div className="app-card__actions">
           <button className="app-button" type="submit" disabled={busy}>
-            {busy ? 'Vytváram…' : 'Vytvoriť'}
+            {!busy && <AppIcon src={plusIcon} />}
+            {busy ? 'Vytváram…' : 'Vytvoriť projekt'}
           </button>
           <button
             className="app-button app-button--secondary"
@@ -130,77 +136,42 @@ function CreateProject({
           </button>
         </div>
       </form>
-    </Modal>
+    </>
   )
-}
 
-function DeleteProjectDialog({
-  project,
-  onClose,
-  onDeleted,
-}: {
-  project: Project
-  onClose: () => void
-  onDeleted: () => void
-}) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-
-    setBusy(true)
-    setError('')
-    try {
-      await deleteProject(project.id)
-      onDeleted()
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Projekt sa nepodarilo odstrániť.')
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Modal labelId="delete-project-title" busy={busy} onClose={onClose}>
-      <h2 id="delete-project-title" className="app-card__title">
-        Odstrániť projekt „{project.name}“?
-      </h2>
-      <form onSubmit={submit}>
-        <p>Spolu s projektom sa natrvalo odstránia všetky jeho úlohy a ich závislosti.</p>
-        {error && (
-          <p className="app-page__error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="app-card__actions">
-          <button
-            className="app-button app-button--secondary"
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-          >
-            Zrušiť
-          </button>
-          <button className="app-button app-button--danger" type="submit" disabled={busy}>
-            {busy ? 'Odstraňujem…' : 'Odstrániť projekt'}
-          </button>
-        </div>
-      </form>
+  return contextTeamId ? (
+    <section className="app-card" aria-labelledby="create-project-title">
+      {content}
+    </section>
+  ) : (
+    <Modal labelId="create-project-title" busy={busy} onClose={onClose}>
+      {content}
     </Modal>
   )
 }
 
 export default function ProjectsPage({ userId }: { userId: string }) {
+  const [search] = useSearchParams()
+  const teamId = search.get('team') || undefined
+  return <ProjectsView key={teamId ?? ''} userId={userId} teamId={teamId} />
+}
+
+function ProjectsView({ userId, teamId }: { userId: string; teamId?: string }) {
   const [search, setSearch] = useSearchParams()
-  const { state, setState, reload } = useWorkspaceData(getProjects)
-  const loadOwnedTeams = useCallback(() => getOwnedTeams(userId), [userId])
-  const { state: ownedTeams, reload: reloadOwnedTeams } = useWorkspaceData(loadOwnedTeams)
+  const loadTeams = useCallback(
+    async () => (teamId ? [await getTeam(teamId)] : getOwnedTeams(userId)),
+    [teamId, userId],
+  )
+  const { state, setState, reload } = useWorkspaceData(loadProjectsAndTasks)
+  const { state: teams, reload: reloadTeams } = useWorkspaceData(loadTeams)
+  const [inlineOpen, setInlineOpen] = useState(false)
+  const focusCreateTrigger = useRef(false)
   const [created, setCreated] = useState<Project | null>(null)
-  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null)
-  const [deletedProjectName, setDeletedProjectName] = useState('')
-  const teamId = search.get('team')
-  const create = search.get('create')
+  const [query, setQuery] = useState('')
+  const [projectFilter, setProjectFilter] = useState<'all' | 'personal' | 'team'>('all')
+  const create = teamId ? null : search.get('create')
+  const team = teamId && teams.status === 'ready' ? teams.data[0] : undefined
+  const ownsTeam = team?.members.some(({ role, user }) => role === 'OWNER' && user.id === userId)
 
   function closeCreate() {
     setSearch(
@@ -213,28 +184,25 @@ export default function ProjectsPage({ userId }: { userId: string }) {
     )
   }
 
-  const projects =
+  function closeInlineCreate() {
+    focusCreateTrigger.current = true
+    setInlineOpen(false)
+  }
+
+  const allProjects =
     state.status === 'ready'
-      ? state.data.filter((project) => !teamId || project.team?.id === teamId)
+      ? state.data.projects.filter((project) => !teamId || project.team?.id === teamId)
       : null
-
-  function canDelete(project: Project) {
-    if (!project.team) return project.ownerId === userId
-    return (
-      ownedTeams.status === 'ready' && ownedTeams.data.some((team) => team.id === project.team?.id)
-    )
-  }
-
-  function handleDeleted(project: Project) {
-    setProjectToDelete(null)
-    setCreated(null)
-    setDeletedProjectName(project.name)
-    setState((current) =>
-      current.status === 'ready'
-        ? { status: 'ready', data: current.data.filter(({ id }) => id !== project.id) }
-        : current,
-    )
-  }
+  const normalizedQuery = query.trim().toLocaleLowerCase()
+  const projects = allProjects?.filter((project) => {
+    if (!teamId && projectFilter === 'personal' && project.team) return false
+    if (!teamId && projectFilter === 'team' && !project.team) return false
+    if (!normalizedQuery) return true
+    return [project.name, project.description ?? '', project.team?.name ?? '']
+      .join(' ')
+      .toLocaleLowerCase()
+      .includes(normalizedQuery)
+  })
 
   return (
     <section className="app-page">
@@ -244,66 +212,144 @@ export default function ProjectsPage({ userId }: { userId: string }) {
         </div>
       )}
       <div className="app-page__heading">
-        <h1>{teamId ? 'Tímové projekty' : 'Projekty'}</h1>
-        <button
-          className="app-button"
-          type="button"
-          onClick={() => {
-            setCreated(null)
-            setDeletedProjectName('')
-            setSearch({ create: 'project' })
-          }}
-        >
-          Vytvoriť projekt
-        </button>
+        <h1>{team?.name ?? (teamId ? 'Tímové projekty' : 'Projekty')}</h1>
+        {!teamId && (
+          <button
+            className="app-button"
+            type="button"
+            onClick={() => {
+              setCreated(null)
+              setSearch((previous) => {
+                const next = new URLSearchParams(previous)
+                next.set('create', 'project')
+                return next
+              })
+            }}
+          >
+            <AppIcon src={plusIcon} />
+            Vytvoriť projekt
+          </button>
+        )}
       </div>
-      {deletedProjectName && (
-        <p className="app-page__success" role="status">
-          Projekt „{deletedProjectName}“ bol odstránený.
-        </p>
+      {teamId && ownsTeam && !inlineOpen && (
+        <div>
+          <button
+            className="app-button"
+            type="button"
+            disabled={state.status !== 'ready'}
+            ref={(button) => {
+              if (button && focusCreateTrigger.current) {
+                button.focus()
+                focusCreateTrigger.current = false
+              }
+            }}
+            onClick={() => {
+              setCreated(null)
+              setInlineOpen(true)
+            }}
+          >
+            <AppIcon src={plusIcon} />
+            Nový projekt
+          </button>
+        </div>
       )}
+      <div className="projects-controls">
+        <label className="projects-search">
+          <span className="sr-only">Hľadať projekty</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Hľadať projekty…"
+          />
+        </label>
+        {!teamId && (
+          <div className="projects-filter" role="group" aria-label="Filtrovať projekty">
+            {([
+              ['all', 'Všetky'],
+              ['personal', 'Osobné'],
+              ['team', 'Tímové'],
+            ] as const).map(([filter, label]) => (
+              <button
+                key={filter}
+                className={`app-button app-button--secondary${projectFilter === filter ? ' is-active' : ''}`}
+                type="button"
+                aria-pressed={projectFilter === filter}
+                onClick={() => setProjectFilter(filter)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {created && (
         <div className="app-page__success app-page__success--with-action">
           <span role="status">Projekt „{created.name}“ bol vytvorený.</span>
-          <Link className="app-button app-button--success" to={projectBoardPath(created.id)}>
+          <Link className="app-button app-button--secondary" to={projectBoardPath(created.id)}>
             Otvoriť nástenku
           </Link>
         </div>
       )}
       {state.status === 'loading' && <WorkspaceLoad onRetry={reload} />}
       {state.status === 'error' && <WorkspaceLoad message={state.message} onRetry={reload} />}
-      {ownedTeams.status !== 'ready' && projects?.some((project) => project.team) && (
+      {teams.status !== 'ready' && (teamId || projects?.some((project) => project.team)) && (
         <WorkspaceLoad
-          message={ownedTeams.status === 'error' ? ownedTeams.message : undefined}
-          onRetry={reloadOwnedTeams}
+          message={teams.status === 'error' ? teams.message : undefined}
+          onRetry={reloadTeams}
+        />
+      )}
+      {teamId && inlineOpen && (
+        <CreateProject
+          userId={userId}
+          contextTeamId={teamId}
+          onClose={closeInlineCreate}
+          onCreated={(project) => {
+            setState((current) =>
+              current.status === 'ready'
+                ? {
+                    status: 'ready',
+                    data: {
+                      ...current.data,
+                      projects: [project, ...current.data.projects],
+                      taskProgress: {
+                        ...current.data.taskProgress,
+                        [project.id]: { completed: 0, total: 0 },
+                      },
+                    },
+                  }
+                : current,
+            )
+            setCreated(project)
+            closeInlineCreate()
+          }}
         />
       )}
       {projects &&
         (projects.length ? (
-          <ProjectList
-            projects={projects}
-            renderActions={(project) =>
-              canDelete(project) && (
-                <button
-                  className="app-button app-button--danger"
-                  type="button"
-                  aria-label={`Odstrániť projekt ${project.name}`}
-                  onClick={() => {
-                    setDeletedProjectName('')
-                    setProjectToDelete(project)
-                  }}
-                >
-                  Odstrániť projekt
-                </button>
-              )
-            }
-          />
+          <ProjectList projects={projects} taskProgress={state.status === 'ready' ? state.data.taskProgress : undefined} />
         ) : (
-          <p>
-            {teamId
-              ? 'V tomto tíme zatiaľ nemáte dostupné projekty.'
-              : 'Zatiaľ nemáte žiadne projekty.'}
-          </p>
+          allProjects?.length ? (
+            <div className="app-empty-state">
+              <p>Žiadne projekty nezodpovedajú zadanému vyhľadávaniu alebo filtru.</p>
+              <button
+                className="app-button app-button--secondary"
+                type="button"
+                onClick={() => {
+                  setQuery('')
+                  setProjectFilter('all')
+                }}
+              >
+                Zrušiť filtre
+              </button>
+            </div>
+          ) : (
+            <p>
+              {teamId
+                ? 'V tomto tíme zatiaľ nemáte dostupné projekty.'
+                : 'Zatiaľ nemáte žiadne projekty.'}
+            </p>
+          )
         ))}
       {create && (
         <CreateProject
@@ -316,13 +362,6 @@ export default function ProjectsPage({ userId }: { userId: string }) {
             closeCreate()
             reload()
           }}
-        />
-      )}
-      {projectToDelete && (
-        <DeleteProjectDialog
-          project={projectToDelete}
-          onClose={() => setProjectToDelete(null)}
-          onDeleted={() => handleDeleted(projectToDelete)}
         />
       )}
     </section>

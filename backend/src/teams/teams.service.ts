@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, TaskStatus, TeamRole } from '../generated/prisma/client';
+import {
+  Prisma,
+  TaskStatus,
+  TeamInvitationStatus,
+  TeamRole,
+} from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { AddTeamMemberDto } from './dto/add-team-member.dto';
 import { CreateTeamDto } from './dto/create-team.dto';
@@ -73,6 +78,7 @@ export class TeamsService {
             id: true,
             name: true,
             description: true,
+            discordWebhookUrl: true,
             createdAt: true,
             _count: { select: { members: true, tasks: true } },
           },
@@ -81,11 +87,20 @@ export class TeamsService {
     });
 
     if (!team) {
-      throw new NotFoundException(`Team "${id}" was not found`);
+      throw new NotFoundException(`Tím "${id}" sa nenašiel.`);
     }
 
     const progress = (await this.getProgressByTeam([id], userId)).get(id)!;
-    return { ...team, progress };
+    return {
+      ...team,
+      projects: team.projects.map(
+        ({ discordWebhookUrl, ...project }) => ({
+          ...project,
+          hasDiscordWebhook: Boolean(discordWebhookUrl),
+        }),
+      ),
+      progress,
+    };
   }
 
   create(createTeamDto: CreateTeamDto, creatorId: string) {
@@ -96,7 +111,7 @@ export class TeamsService {
       });
       if (membershipCount >= MAX_TEAMS_PER_USER) {
         throw new ConflictException(
-          `A user cannot belong to more than ${MAX_TEAMS_PER_USER} teams`,
+          `Používateľ môže byť členom najviac ${MAX_TEAMS_PER_USER} tímov.`,
         );
       }
 
@@ -124,7 +139,7 @@ export class TeamsService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2025'
       ) {
-        throw new NotFoundException(`Team "${teamId}" was not found`);
+        throw new NotFoundException(`Tím "${teamId}" sa nenašiel.`);
       }
 
       throw error;
@@ -136,7 +151,9 @@ export class TeamsService {
   async update(teamId: string, userId: string, updateTeamDto: UpdateTeamDto) {
     await this.requireOwner(teamId, userId);
     if (Object.keys(updateTeamDto).length === 0) {
-      throw new BadRequestException('At least one team field must be provided');
+      throw new BadRequestException(
+        'Je potrebné zadať aspoň jedno pole tímu.',
+      );
     }
 
     try {
@@ -149,7 +166,7 @@ export class TeamsService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2025'
       ) {
-        throw new NotFoundException(`Team "${teamId}" was not found`);
+        throw new NotFoundException(`Tím "${teamId}" sa nenašiel.`);
       }
 
       throw error;
@@ -166,7 +183,7 @@ export class TeamsService {
       select: { id: true },
     });
     if (!member) {
-      throw new NotFoundException('User account was not found');
+      throw new NotFoundException('Používateľský účet sa nenašiel.');
     }
 
     try {
@@ -180,7 +197,7 @@ export class TeamsService {
           select: { userId: true },
         });
         if (existingMembership) {
-          throw new ConflictException('User is already a team member');
+          throw new ConflictException('Používateľ je už členom tímu.');
         }
 
         const userMembershipCount = await transaction.teamMember.count({
@@ -188,7 +205,7 @@ export class TeamsService {
         });
         if (userMembershipCount >= MAX_TEAMS_PER_USER) {
           throw new ConflictException(
-            `A user cannot belong to more than ${MAX_TEAMS_PER_USER} teams`,
+            `Používateľ môže byť členom najviac ${MAX_TEAMS_PER_USER} tímov.`,
           );
         }
 
@@ -197,16 +214,26 @@ export class TeamsService {
         });
         if (teamMemberCount >= MAX_TEAM_MEMBERS) {
           throw new ConflictException(
-            `A team cannot have more than ${MAX_TEAM_MEMBERS} members`,
+            `Tím môže mať najviac ${MAX_TEAM_MEMBERS} členov.`,
           );
         }
 
-        return transaction.teamMember.create({
+        const membership = await transaction.teamMember.create({
           data: { teamId, userId: member.id, role: TeamRole.MEMBER },
           include: {
             user: { select: { id: true, email: true, displayName: true } },
           },
         });
+
+        await transaction.teamInvitation.deleteMany({
+          where: {
+            teamId,
+            invitedUserId: member.id,
+            status: TeamInvitationStatus.PENDING,
+          },
+        });
+
+        return membership;
       });
     } catch (error) {
       if (error instanceof ConflictException) {
@@ -216,7 +243,7 @@ export class TeamsService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException('User is already a team member');
+        throw new ConflictException('Používateľ je už členom tímu.');
       }
 
       throw error;
@@ -224,6 +251,12 @@ export class TeamsService {
   }
 
   async removeMember(teamId: string, actorId: string, memberId: string) {
+    if (actorId === memberId) {
+      throw new BadRequestException(
+        'Vlastník tímu nemôže odstrániť sám seba z tímu.',
+      );
+    }
+
     await this.prisma.$transaction(async (transaction) => {
       await this.lockTeam(transaction, teamId);
       await this.requireOwner(teamId, actorId, transaction);
@@ -232,7 +265,7 @@ export class TeamsService {
         select: { role: true },
       });
       if (!membership) {
-        throw new NotFoundException('Team member was not found');
+        throw new NotFoundException('Člen tímu sa nenašiel.');
       }
 
       if (membership.role === TeamRole.OWNER) {
@@ -240,7 +273,7 @@ export class TeamsService {
           where: { teamId, role: TeamRole.OWNER },
         });
         if (ownerCount <= 1) {
-          throw new ConflictException('A team must have at least one owner');
+          throw new ConflictException('Tím musí mať aspoň jedného vlastníka.');
         }
       }
 
@@ -278,7 +311,7 @@ export class TeamsService {
         where: { teamId, role: TeamRole.OWNER },
       });
       if (ownerCount <= 1) {
-        throw new ConflictException('A team must have at least one owner');
+        throw new ConflictException('Tím musí mať aspoň jedného vlastníka.');
       }
     }
 
@@ -303,10 +336,12 @@ export class TeamsService {
     });
 
     if (!membership) {
-      throw new NotFoundException(`Team "${teamId}" was not found`);
+      throw new NotFoundException(`Tím "${teamId}" sa nenašiel.`);
     }
     if (membership.role !== TeamRole.OWNER) {
-      throw new ForbiddenException('Team owner role is required');
+      throw new ForbiddenException(
+        'Na túto akciu je potrebná rola vlastníka tímu.',
+      );
     }
   }
 
@@ -318,7 +353,7 @@ export class TeamsService {
       SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE
     `;
     if (users.length === 0) {
-      throw new NotFoundException('User account was not found');
+      throw new NotFoundException('Používateľský účet sa nenašiel.');
     }
   }
 
@@ -330,7 +365,7 @@ export class TeamsService {
       SELECT "id" FROM "Team" WHERE "id" = ${teamId} FOR UPDATE
     `;
     if (teams.length === 0) {
-      throw new NotFoundException(`Team "${teamId}" was not found`);
+      throw new NotFoundException(`Tím "${teamId}" sa nenašiel.`);
     }
   }
 
@@ -340,7 +375,7 @@ export class TeamsService {
       select: { role: true },
     });
     if (!membership) {
-      throw new NotFoundException('Team member was not found');
+      throw new NotFoundException('Člen tímu sa nenašiel.');
     }
 
     return membership;

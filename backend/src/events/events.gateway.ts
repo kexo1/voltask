@@ -43,7 +43,7 @@ export class EventsGateway {
       }
 
       if (client.handshake.headers.origin !== allowedOrigin) {
-        next(new Error('Request origin is not allowed'));
+        next(new Error('Prístup z tejto webovej adresy nie je povolený.'));
         return;
       }
 
@@ -52,7 +52,7 @@ export class EventsGateway {
         ACCESS_COOKIE,
       );
       if (!token) {
-        next(new Error('Authentication is required'));
+        next(new Error('Vyžaduje sa prihlásenie'));
         return;
       }
 
@@ -64,7 +64,7 @@ export class EventsGateway {
           sid?: unknown;
         }>(token);
       } catch {
-        next(new Error('Authentication is required'));
+        next(new Error('Vyžaduje sa prihlásenie'));
         return;
       }
 
@@ -73,7 +73,7 @@ export class EventsGateway {
         typeof payload.email !== 'string' ||
         typeof payload.sid !== 'string'
       ) {
-        next(new Error('Authentication is required'));
+        next(new Error('Vyžaduje sa prihlásenie'));
         return;
       }
 
@@ -91,12 +91,12 @@ export class EventsGateway {
         next(
           error instanceof Error
             ? error
-            : new Error('Failed to validate authentication session'),
+            : new Error('Overenie prihlasovacej relácie zlyhalo.'),
         );
         return;
       }
       if (!session || session.user.email !== payload.email) {
-        next(new Error('Authentication is required'));
+        next(new Error('Vyžaduje sa prihlásenie'));
         return;
       }
 
@@ -111,12 +111,12 @@ export class EventsGateway {
     @ConnectedSocket() client: Socket,
   ) {
     if (typeof teamId !== 'string' || teamId.length === 0) {
-      throw new WsException('A valid team ID is required');
+      throw new WsException('Vyžaduje sa platné ID tímu.');
     }
 
     const userId = client.data.userId;
     if (typeof userId !== 'string') {
-      throw new WsException('Authentication is required');
+      throw new WsException('Vyžaduje sa prihlásenie');
     }
 
     const membership = await this.prisma.teamMember.findUnique({
@@ -124,7 +124,7 @@ export class EventsGateway {
       select: { teamId: true },
     });
     if (!membership) {
-      throw new WsException('Team not found');
+      throw new WsException('Tím sa nenašiel.');
     }
 
     await client.join(`team:${teamId}`);
@@ -137,15 +137,15 @@ export class EventsGateway {
     @ConnectedSocket() client: Socket,
   ) {
     if (typeof projectId !== 'string' || projectId.length === 0) {
-      throw new WsException('A valid project ID is required');
+      throw new WsException('Vyžaduje sa platné ID projektu.');
     }
 
     const userId = client.data.userId;
     if (typeof userId !== 'string') {
-      throw new WsException('Authentication is required');
+      throw new WsException('Vyžaduje sa prihlásenie');
     }
     if (!(await this.projectsService.canAccess(projectId, userId))) {
-      throw new WsException('Project not found');
+      throw new WsException('Projekt sa nenašiel.');
     }
 
     await client.join(`project:${projectId}`);

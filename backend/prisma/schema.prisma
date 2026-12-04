@@ -18,6 +18,12 @@ enum TaskStatus {
   DONE
 }
 
+enum TeamInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 model User {
   id            String       @id @default(cuid())
   email         String       @unique
@@ -28,23 +34,36 @@ model User {
   memberships   TeamMember[]
   ownedProjects Project[]    @relation("ProjectOwner")
   projectMemberships ProjectMember[]
-  createdTasks  Task[]       @relation("TaskCreator")
-  assignedTasks Task[]       @relation("TaskAssignee")
-  authSessions  AuthSession[]
+  createdTasks            Task[]           @relation("TaskCreator")
+  assignedTasks           Task[]           @relation("TaskAssignee")
+  authSessions            AuthSession[]
+  receivedTeamInvitations TeamInvitation[] @relation("TeamInvitationRecipient")
+  sentTeamInvitations     TeamInvitation[] @relation("TeamInvitationSender")
 }
 
 model AuthSession {
-  id               String   @id @default(cuid())
+  id               String             @id @default(cuid())
   userId           String
-  refreshTokenHash String   @unique
-  rememberMe       Boolean  @default(false)
-  createdAt        DateTime @default(now())
-  lastUsedAt       DateTime @default(now())
+  refreshTokenHash String             @unique
+  rememberMe       Boolean            @default(false)
+  createdAt        DateTime           @default(now())
+  lastUsedAt       DateTime           @default(now())
   expiresAt        DateTime
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usedTokens       UsedRefreshToken[]
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model UsedRefreshToken {
+  id        String      @id @default(cuid())
+  sessionId String
+  tokenHash String      @unique
+  createdAt DateTime    @default(now())
+  session   AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
 }
 
 model Team {
@@ -55,6 +74,7 @@ model Team {
   updatedAt   DateTime     @updatedAt
   members     TeamMember[]
   projects    Project[]
+  invitations TeamInvitation[]
 }
 
 model TeamMember {
@@ -75,6 +95,7 @@ model Project {
   teamId      String?
   name        String
   description String?
+  discordWebhookUrl String?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
   owner       User            @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
@@ -126,4 +147,22 @@ model TaskDependency {
 
   @@id([taskId, dependsOnId])
   @@index([dependsOnId])
+}
+
+model TeamInvitation {
+  id            String               @id @default(cuid())
+  teamId        String
+  invitedUserId String
+  invitedById   String
+  status        TeamInvitationStatus @default(PENDING)
+  createdAt     DateTime             @default(now())
+  respondedAt   DateTime?
+  expiresAt     DateTime
+  team          Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  invitedUser   User                 @relation("TeamInvitationRecipient", fields: [invitedUserId], references: [id], onDelete: Cascade)
+  invitedBy     User                 @relation("TeamInvitationSender", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([teamId, status])
+  @@index([invitedUserId, status])
+  @@index([expiresAt])
 }

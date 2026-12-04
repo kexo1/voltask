@@ -590,6 +590,27 @@
                                         týždeň</span><span class="week-date">16. 11. – 22. 11. 2026</span></span></th>
                         </tr>
                         <tr class="day-heading">
+                            <th scope="row" colspan="4">20. november 2026</th>
+                        </tr>
+                        <tr>
+                            <td>Matúš Tóth</td>
+                            <td>
+                                <p>Implementácia backendu projektového modulu a migrácia úloh na projekty.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril modely <code>Project</code> a <code>ProjectMember</code> a upravil úlohy tak, aby namiesto <code>teamId</code> používali povinné <code>projectId</code>.</li>
+                                        <li>Pripravil migráciu existujúcich dát, ktorá vytvorí pre každý tím všeobecný projekt, presunie doň pôvodné úlohy a vytvorí členstvá projektu.</li>
+                                        <li>Implementoval API pre vytváranie, načítanie, úpravu a mazanie projektov, správu členov a získavanie súhrnu dashboardu.</li>
+                                        <li>Doplnil kontrolu oprávnení pre osobné a tímové projekty a upravil task endpointy tak, aby kontrolovali prístup k projektu.</li>
+                                        <li>Rozšíril WebSocket o <code>joinProject</code>, ktorý pred pripojením do projektovej miestnosti overuje prihlásenie a oprávnenia používateľa.</li>
+                                        <li>Overil migráciu, API, zostavenie projektu a Docker image. Všetky vykonané kontroly prešli.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Backendový projektový modul implementovaný, existujúce dáta bezpečne migrované a API otestované. Live Socket.IO test a úprava frontendu na používanie <code>projectId</code> zostávajú nedokončené.</td>
+                            <td>20. 11. 2026</td>
+                        <tr class="day-heading">
                             <th scope="row" colspan="4">21. november 2026</th>
                         </tr>
                         <tr>
@@ -675,11 +696,122 @@
                             <th scope="rowgroup" colspan="4"><span class="week-heading-content"><span>6.
                                         týždeň</span><span class="week-date">23. 11. – 29. 11. 2026</span></span></th>
                         </tr>
+                        <tr class="day-heading">
+                            <th scope="row" colspan="4">28. november 2026</th>
+                        </tr>
                         <tr>
-                            <td>Tím</td>
-                            <td>Živé aktualizácie Kanban nástenky cez WebSocket.</td>
-                            <td>Zmena úlohy sa zobrazí ostatným členom bez obnovenia stránky.</td>
-                            <td>Do 29. 11. 2026</td>
+                            <td>Martin Polanský (vedúci tímu)</td>
+                            <td>
+                                <p>Bezpečnosť relácií, stránkovanie a úprava úloh, závislosti úloh.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/bezpecnost-ulohy-zavislosti</code>.</li>
+                                        <li>Pridal detekciu opakovaného použitia refresh tokenu
+                                            (<code>UsedRefreshToken</code>), ktorá zruší reláciu, a povinné stránkovanie
+                                            pre <code>GET /api/tasks</code>.</li>
+                                        <li>Doplnil úpravu úloh cez <code>PATCH /api/tasks/:id</code> na backende aj vo
+                                            frontende a závislosti úloh (<code>TaskDependency</code>) s ochranou proti
+                                            cyklom.</li>
+                                        <li>Pridal funkciu <code>apiFetch</code> s automatickou obnovou relácie pri
+                                            odpovedi 401 a súbory <code>.gitattributes</code> a
+                                            <code>.editorconfig</code> pre jednotné konce riadkov a formátovanie.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Opakované použitie refresh tokenu zruší reláciu, zoznam úloh je stránkovaný, úlohy sa
+                                dajú upraviť a závislosti sú chránené proti cyklom.</td>
+                            <td>28. 11. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Peter Lužák</td>
+                            <td>
+                                <p>Vytváranie projektov v tíme a jednotný systém tlačidiel a ikon.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/projects-inline-creation-button-icon-system</code>.
+                                        </li>
+                                        <li>Pridal inline formulár na vytvorenie projektu v rámci tímu, ktorý
+                                            automaticky preberá aktuálny tím.</li>
+                                        <li>Zjednotil tlačidlá (Primary, Secondary, Danger, Icon-only) a textové emoji
+                                            nahradil SVG ikonami vrátane atribútov <code>aria-label</code> a
+                                            <code>title</code>.</li>
+                                        <li>Tlačidlá a ikony jednotne použil v sekciách Tímy, Projekty, Kanban nástenka
+                                            a Správa členov.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Projekt v tíme sa vytvára bez opätovného výberu tímu a tlačidlá aj ikony sú v
+                                aplikácii jednotné.</td>
+                            <td>28. 11. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Matúš Tóth</td>
+                            <td>
+                                <p>Oprava zraniteľností závislostí.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/oprava-zranitelnosti</code>.</li>
+                                        <li>Aktualizoval Nest CLI a opravil knižnicu minimatch; namiesto zraniteľnej
+                                            verzie Effect použil opravenú, Prisma ostala bez zmeny.</li>
+                                        <li>Spustil buildy a kontroly: <code>npm audit</code> nenašiel zraniteľnosti a
+                                            všetkých 15 E2E testov prešlo.</li>
+                                        <li>Zaznamenal otvorené body: overenie s reálnou lokálnou databázou a rozbor 5
+                                            zraniteľností (2 stredné, 3 vysoké) nahlásených pri
+                                            <code>npm install</code>.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Zraniteľné závislosti sú opravené a testy prešli; zostáva overenie s reálnou
+                                databázou a rozbor 5 zraniteľností z <code>npm install</code>.</td>
+                            <td>28. 11. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Michal Trebichalský</td>
+                            <td>
+                                <p>Vylepšenie vzhľadu používateľského rozhrania (UI).</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Prešiel štýly celého frontendu a zaviedol spoločné tokeny pre medzery a
+                                            zaoblenie rohov (tri úrovne namiesto šiestich rôznych hodnôt).</li>
+                                        <li>Upravil typografiu (písmo 16 px, riadkovanie 1,5, menšie nadpisy) a farby:
+                                            jemne tónované pozadie aplikácie, biele karty, jemnejšie tiene a lepší
+                                            kontrast vedľajšieho textu.</li>
+                                        <li>Zjednotil vzhľad navigácie (nižší panel, aktívna položka ako „pilulka“),
+                                            Kanban nástenky (tichšie tlačidlo „Pridať úlohu“, skrátený popis úlohy) a
+                                            zoznamu projektov (hierarchia textu, obrysové tlačidlá „Odstrániť“).</li>
+                                        <li>Zmeny urobil iba v CSS (7 súborov); build prešiel a vzhľad skontroloval na
+                                            desktope aj mobile s nasimulovanými dátami API.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Jednotnejšie a čitateľnejšie rozhranie bez zmeny logiky; zostáva overenie s reálnym
+                                backendom a zalamovanie navigácie na úzkom mobile.</td>
+                            <td>28. 11. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Juraj Vozárik</td>
+                            <td>
+                                <p>Backendové E2E testy a ich spúšťanie v CI.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/backend-e2e-ci</code>.</li>
+                                        <li>Napísal automatizované E2E testy pre registráciu, prihlasovanie, relácie,
+                                            profil, tímy a oprávnenia.</li>
+                                        <li>Do GitHub Actions pridal PostgreSQL 16, aplikovanie migrácií a spúšťanie
+                                            E2E testov.</li>
+                                        <li>Lokálne testy spustil na samostatnej PostgreSQL databáze (pred buildom
+                                            pregeneroval Prisma klienta); backend lint a build prešli.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Lokálne testy prešli 15/15; výsledok GitHub Actions zatiaľ nebol samostatne overený.
+                            </td>
+                            <td>28. 11. 2026</td>
                         </tr>
                     </tbody>
                     <tbody>
@@ -687,11 +819,101 @@
                             <th scope="rowgroup" colspan="4"><span class="week-heading-content"><span>7.
                                         týždeň</span><span class="week-date">30. 11. – 6. 12. 2026</span></span></th>
                         </tr>
+                        <tr class="day-heading">
+                            <th scope="row" colspan="4">4. december 2026</th>
+                        </tr>
                         <tr>
-                            <td>Tím</td>
-                            <td>Učiteľský prehľad tímov a úloh.</td>
-                            <td>Učiteľ vidí tímy a ich úlohy podľa pridelených oprávnení.</td>
-                            <td>Do 6. 12. 2026</td>
+                            <td>Martin Polanský (vedúci tímu)</td>
+                            <td>
+                                <p>Systém pozvánok do tímov na backende.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/pozvanky-do-timov-backend</code>.</li>
+                                        <li>Pridal Prisma model <code>TeamInvitation</code> a migráciu.</li>
+                                        <li>Vytvoril <code>InvitationsModule</code> s endpointmi pre tímové aj osobné pozvánky.</li>
+                                        <li>Ošetril oprávnenia vlastníka tímu, duplicitné pozvánky, expiráciu pozvánky (410) a limity členstva so slovenskými chybovými hláškami.</li>
+                                        <li>Doplnil API dokumentáciu pre pozvánky do tímov.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Backend pozvánok do tímov je hotový a zdokumentovaný, frontend sa naň môže napojiť.</td>
+                            <td>4. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Peter Lužák</td>
+                            <td>
+                                <p>Frontend závislostí úloh.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/zavislosti-uloh-frontend</code>.</li>
+                                        <li>Pridal označenie blokovaných úloh ikonou zámku a vizuálne ich odlíšil v Kanban tabuľke.</li>
+                                        <li>Doplnil upozornenie pri pokuse presunúť blokovanú úlohu.</li>
+                                        <li>V detaile úlohy zobrazil stavy prerekvizít a pridal sekciu „Blokuje úlohy“.</li>
+                                        <li>Umožnil preklikávanie medzi detailmi súvisiacich úloh.</li>
+                                        <li>Pridal prepínač medzi Kanban tabuľou a grafom závislostí.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Závislosti úloh sú v aplikácii viditeľné v karte, v detaile úlohy aj v grafe.</td>
+                            <td>4. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Matúš Tóth</td>
+                            <td>
+                                <p>Discord webhooky pre projekty na backende.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/discord-webhook-projekty</code>.</li>
+                                        <li>Pridal URL webhooku do modelu <code>Project</code> a vytvoril migráciu.</li>
+                                        <li>Pridal validáciu URL proti SSRF a skryl URL v API odpovediach.</li>
+                                        <li>Pridal endpointy len pre vlastníka projektu na nastavenie a test webhooku.</li>
+                                        <li>Pridal Discord notifikácie pri vytvorení a úpravách úloh a aktualizoval API dokumentáciu.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Projekty posielajú udalosti o úlohách na vlastný Discord kanál a URL webhooku sa nezobrazuje v odpovediach API.</td>
+                            <td>4. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Michal Trebichalský</td>
+                            <td>
+                                <p>Pozvánky a správa členov tímu vo frontende.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Pripravil vetvu <code>feature/pozvanky-a-clenovia-frontend</code>.</li>
+                                        <li>Po aktualizácii z <code>develop</code> overil backendový kontrakt pozvánok: odoslanie, zoznam čakajúcich, zrušenie, moje pozvánky, prijatie a odmietnutie.</li>
+                                        <li>Rozšíril typy a API volania v <code>workspaceApi.ts</code>.</li>
+                                        <li>V <code>TeamsPage.tsx</code> a <code>TeamManagementModal.tsx</code> doplnil úpravu názvu tímu, pozývanie e-mailom, zoznam a rušenie čakajúcich pozvánok, zmenu rolí a odstránenie členov.</li>
+                                        <li>Pridal sekciu „Moje pozvánky“ s prijatím a odmietnutím v <code>MyTeamInvitations.tsx</code>.</li>
+                                        <li>Ošetril rizikové akcie (nemožno odstrániť seba ani posledného vlastníka tímu) a doplnil stavy načítania, chyby a prázdne zoznamy.</li>
+                                        <li>Frontend lint a build prešli a manuálny end-to-end test v izolovanom prostredí potvrdil hlavné toky.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Pozvánky a správa členov tímu fungujú vo frontende; zmeny sú lokálne na feature vetve a treba dokončiť push.</td>
+                            <td>4. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Juraj Vozárik</td>
+                            <td>
+                                <p>Nastavenie Discord webhooku vo frontende, oprava overflow menu a preklad chybových hlášok.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvy <code>feature/discord-webhook-ui</code> a <code>fix/overflow-menu-prekryvanie</code>.</li>
+                                        <li>Pridal pole na webhook URL pre vlastníka projektu s uložením, odstránením a odoslaním testovacej správy a so spätnou väzbou pri úspechu aj chybe.</li>
+                                        <li>Opravil prekrývanie overflow menu pri tímoch a projektoch a skontroloval správanie pri hoveri a na mobilnej šírke.</li>
+                                        <li>Preložil chybové hlášky pri práci s tímami, projektmi a úlohami a hlášky pre CSRF, WebSocket, Discord webhook a limit požiadaviek.</li>
+                                        <li>Upravil hlášku pri presune zablokovanej úlohy; predvolené validačné hlášky a interné logy ponechal bez zmeny.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Vlastník projektu si nastaví Discord webhook v aplikácii, overflow menu sa neprekrýva a chybové hlášky sú v slovenčine.</td>
+                            <td>4. 12. 2026</td>
                         </tr>
                     </tbody>
                     <tbody>
@@ -701,8 +923,8 @@
                         </tr>
                         <tr>
                             <td>Tím</td>
-                            <td>Discord notifikácie pri vytvorení a zmene úlohy.</td>
-                            <td>Notifikácie funkčné; webhook sa načítava z konfigurácie prostredia.</td>
+                            <td>Notifikačné centrum a blokovanie závislostí na backende.</td>
+                            <td>Používateľ dostáva notifikácie v aplikácii v reálnom čase (pozvánka, priradenie úlohy, odblokovanie) a backend nedovolí presunúť blokovanú úlohu.</td>
                             <td>Do 13. 12. 2026</td>
                         </tr>
                     </tbody>

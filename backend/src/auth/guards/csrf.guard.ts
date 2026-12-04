@@ -27,7 +27,7 @@ export class CsrfGuard implements CanActivate {
     }
 
     if (request.headers.origin !== allowedOrigin) {
-      throw new ForbiddenException('Request origin is not allowed');
+      throw new ForbiddenException('Prístup z tejto webovej adresy nie je povolený.');
     }
 
     return true;

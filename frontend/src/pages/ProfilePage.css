@@ -70,6 +70,27 @@
   font-weight: 600;
 }
 
+.profile-form__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.profile-form__field-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.profile-form__field-note .app-icon {
+  font-size: 14px;
+}
+
 .profile-form__field input {
   width: 100%;
   min-height: 42px;
@@ -91,34 +112,6 @@
 .profile-form__field input[readonly] {
   background: var(--color-accent-bg);
   color: var(--color-text);
-}
-
-.profile-form__submit {
-  min-height: 42px;
-  padding: 0 16px;
-  border: 1px solid var(--brand-blue);
-  border-radius: 8px;
-  background: var(--brand-blue);
-  color: #fff;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.profile-form__submit:hover:not(:disabled) {
-  border-color: var(--brand-blue-dark);
-  background: var(--brand-blue-dark);
-}
-
-.profile-form__submit:focus-visible {
-  outline: 2px solid var(--brand-blue);
-  outline-offset: 3px;
-}
-
-.profile-form__submit:disabled {
-  cursor: wait;
-  opacity: 0.65;
 }
 
 /* Hlášky pod formulárom (chyba, úspech, informačný stav). */
