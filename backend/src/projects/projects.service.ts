@@ -75,7 +75,7 @@ export class ProjectsService {
       include: projectInclude,
     });
     if (!project) {
-      throw new NotFoundException(`Project "${projectId}" was not found`);
+      throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
     }
 
     const { _count, discordWebhookUrl, ...projectData } = project;
@@ -103,11 +103,13 @@ export class ProjectsService {
 
         if (!ownerMembership) {
           throw new NotFoundException(
-            `Team "${createProjectDto.teamId}" was not found`,
+            `Tím "${createProjectDto.teamId}" sa nenašiel.`,
           );
         }
         if (ownerMembership.role !== TeamRole.OWNER) {
-          throw new ForbiddenException('Team owner role is required');
+          throw new ForbiddenException(
+            'Na túto akciu je potrebná rola vlastníka tímu.',
+          );
         }
       }
 
@@ -135,7 +137,7 @@ export class ProjectsService {
     await this.requireManager(projectId, userId);
     if (Object.keys(updateProjectDto).length === 0) {
       throw new BadRequestException(
-        'At least one project field must be provided',
+        'Je potrebné zadať aspoň jedno pole projektu.',
       );
     }
 
@@ -171,7 +173,7 @@ export class ProjectsService {
     });
     if (!project?.discordWebhookUrl) {
       throw new ConflictException(
-        'This project has no Discord webhook configured',
+        'Pre tento projekt nie je nastavený Discord webhook.',
       );
     }
 
@@ -187,7 +189,7 @@ export class ProjectsService {
     );
     if (!sent) {
       throw new BadGatewayException(
-        'The Discord webhook test message could not be delivered',
+        'Testovaciu správu Discord webhooku sa nepodarilo doručiť.',
       );
     }
 
@@ -214,7 +216,7 @@ export class ProjectsService {
       );
       if (!project.teamId) {
         throw new BadRequestException(
-          'Personal projects cannot have additional members',
+          'Osobné projekty nemôžu mať ďalších členov.',
         );
       }
 
@@ -229,7 +231,7 @@ export class ProjectsService {
       });
       if (!teamMembership) {
         throw new BadRequestException(
-          'Project members must belong to the project team',
+          'Členovia projektu musia patriť do tímu projektu.',
         );
       }
 
@@ -243,7 +245,7 @@ export class ProjectsService {
         select: { userId: true },
       });
       if (existingMembership) {
-        throw new ConflictException('User is already a project member');
+        throw new ConflictException('Používateľ je už členom projektu.');
       }
 
       const memberCount = await transaction.projectMember.count({
@@ -251,7 +253,7 @@ export class ProjectsService {
       });
       if (memberCount >= MAX_PROJECT_MEMBERS) {
         throw new ConflictException(
-          `A project cannot have more than ${MAX_PROJECT_MEMBERS} members`,
+          `Projekt môže mať najviac ${MAX_PROJECT_MEMBERS} členov.`,
         );
       }
 
@@ -276,7 +278,7 @@ export class ProjectsService {
       );
       if (!project.teamId) {
         throw new BadRequestException(
-          'Personal projects cannot have additional members',
+          'Osobné projekty nemôžu mať ďalších členov.',
         );
       }
 
@@ -285,7 +287,7 @@ export class ProjectsService {
         select: { userId: true },
       });
       if (!membership) {
-        throw new NotFoundException('Project member was not found');
+        throw new NotFoundException('Člen projektu sa nenašiel.');
       }
 
       await transaction.projectMember.delete({
@@ -309,12 +311,12 @@ export class ProjectsService {
       select: { id: true, ownerId: true, teamId: true },
     });
     if (!project) {
-      throw new NotFoundException(`Project "${projectId}" was not found`);
+      throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
     }
 
     if (!project.teamId) {
       if (project.ownerId !== userId) {
-        throw new NotFoundException(`Project "${projectId}" was not found`);
+        throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
       }
       return project;
     }
@@ -326,7 +328,7 @@ export class ProjectsService {
       select: { role: true },
     });
     if (!teamMembership) {
-      throw new NotFoundException(`Project "${projectId}" was not found`);
+      throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
     }
     if (teamMembership.role === TeamRole.OWNER) {
       return project;
@@ -337,7 +339,7 @@ export class ProjectsService {
       select: { userId: true },
     });
     if (!projectMembership) {
-      throw new NotFoundException(`Project "${projectId}" was not found`);
+      throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
     }
     return project;
   }
@@ -383,11 +385,11 @@ export class ProjectsService {
       select: { id: true, ownerId: true, teamId: true },
     });
     if (!project) {
-      throw new NotFoundException(`Project "${projectId}" was not found`);
+      throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
     }
     if (!project.teamId) {
       if (project.ownerId !== userId) {
-        throw new NotFoundException(`Project "${projectId}" was not found`);
+        throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
       }
       return project;
     }
@@ -397,10 +399,12 @@ export class ProjectsService {
       select: { role: true },
     });
     if (!membership) {
-      throw new NotFoundException(`Project "${projectId}" was not found`);
+      throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
     }
     if (membership.role !== TeamRole.OWNER) {
-      throw new ForbiddenException('Team owner role is required');
+      throw new ForbiddenException(
+        'Na túto akciu je potrebná rola vlastníka tímu.',
+      );
     }
     return project;
   }
@@ -439,7 +443,7 @@ export class ProjectsService {
       SELECT "id" FROM "Project" WHERE "id" = ${projectId} FOR UPDATE
     `;
     if (projects.length === 0) {
-      throw new NotFoundException(`Project "${projectId}" was not found`);
+      throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
     }
   }
 
@@ -451,7 +455,7 @@ export class ProjectsService {
       SELECT "id" FROM "Team" WHERE "id" = ${teamId} FOR UPDATE
     `;
     if (teams.length === 0) {
-      throw new NotFoundException(`Team "${teamId}" was not found`);
+      throw new NotFoundException(`Tím "${teamId}" sa nenašiel.`);
     }
   }
 }

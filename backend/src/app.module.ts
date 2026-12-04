@@ -22,6 +22,7 @@ import { ProjectsModule } from './projects/projects.module';
     TasksModule,
     EventsModule,
     ThrottlerModule.forRoot({
+      errorMessage: 'Príliš veľa požiadaviek. Skúste to znova o chvíľu.',
       throttlers: [{ ttl: 60_000, limit: 100 }],
       skipIf: (context) => context.getType() !== 'http',
     }),

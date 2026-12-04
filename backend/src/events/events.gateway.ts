@@ -43,7 +43,7 @@ export class EventsGateway {
       }
 
       if (client.handshake.headers.origin !== allowedOrigin) {
-        next(new Error('Request origin is not allowed'));
+        next(new Error('Prístup z tejto webovej adresy nie je povolený.'));
         return;
       }
 
@@ -91,7 +91,7 @@ export class EventsGateway {
         next(
           error instanceof Error
             ? error
-            : new Error('Failed to validate authentication session'),
+            : new Error('Overenie prihlasovacej relácie zlyhalo.'),
         );
         return;
       }
@@ -111,7 +111,7 @@ export class EventsGateway {
     @ConnectedSocket() client: Socket,
   ) {
     if (typeof teamId !== 'string' || teamId.length === 0) {
-      throw new WsException('A valid team ID is required');
+      throw new WsException('Vyžaduje sa platné ID tímu.');
     }
 
     const userId = client.data.userId;
@@ -124,7 +124,7 @@ export class EventsGateway {
       select: { teamId: true },
     });
     if (!membership) {
-      throw new WsException('Team not found');
+      throw new WsException('Tím sa nenašiel.');
     }
 
     await client.join(`team:${teamId}`);
@@ -137,7 +137,7 @@ export class EventsGateway {
     @ConnectedSocket() client: Socket,
   ) {
     if (typeof projectId !== 'string' || projectId.length === 0) {
-      throw new WsException('A valid project ID is required');
+      throw new WsException('Vyžaduje sa platné ID projektu.');
     }
 
     const userId = client.data.userId;
@@ -145,7 +145,7 @@ export class EventsGateway {
       throw new WsException('Vyžaduje sa prihlásenie');
     }
     if (!(await this.projectsService.canAccess(projectId, userId))) {
-      throw new WsException('Project not found');
+      throw new WsException('Projekt sa nenašiel.');
     }
 
     await client.join(`project:${projectId}`);
