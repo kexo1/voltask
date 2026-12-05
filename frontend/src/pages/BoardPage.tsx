@@ -183,7 +183,6 @@ export default function BoardPage({ project, userId }: Props) {
     () =>
       subscribe((event) => {
         if (event.type === 'resync') {
-          setLoadState('loading')
           setReloadKey((key) => key + 1)
           return
         }
@@ -209,7 +208,6 @@ export default function BoardPage({ project, userId }: Props) {
         }
 
         if (!isProjectTask(event.task) || event.task.projectId !== projectId) {
-          setLoadState('loading')
           setReloadKey((key) => key + 1)
           return
         }
