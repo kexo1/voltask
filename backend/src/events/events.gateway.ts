@@ -12,7 +12,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { PrismaService } from '../database/prisma.service';
 import { ACCESS_COOKIE, readCookie } from '../auth/auth-cookies';
-import { accessibleProjectsWhere } from '../projects/projects.service';
+import { accessibleProjectsWhere } from '../projects/project-access';
 
 @Injectable()
 @WebSocketGateway({

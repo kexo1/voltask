@@ -14,6 +14,7 @@ import { DiscordService } from '../notifications/discord.service';
 import { AddProjectMemberDto } from './dto/add-project-member.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import { accessibleProjectsWhere } from './project-access';
 
 const MAX_PROJECT_MEMBERS = 100;
 
@@ -30,24 +31,6 @@ const projectInclude = {
   },
   _count: { select: { members: true, tasks: true } },
 } satisfies Prisma.ProjectInclude;
-
-export function accessibleProjectsWhere(userId: string): Prisma.ProjectWhereInput {
-  return {
-    OR: [
-      { teamId: null, ownerId: userId },
-      {
-        team: {
-          is: { members: { some: { userId, role: { in: teamManagerRoles } } } },
-        },
-      },
-      {
-        teamId: { not: null },
-        members: { some: { userId } },
-        team: { is: { members: { some: { userId } } } },
-      },
-    ],
-  };
-}
 
 @Injectable()
 export class ProjectsService {
