@@ -9,7 +9,7 @@ const DEFAULT_LIMIT = 20;
 const READ_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const UNREAD_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
-export type CreateNotificationInput = {
+type CreateNotificationInput = {
   userId: string;
   type: NotificationType;
   title: string;

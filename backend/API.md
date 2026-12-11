@@ -528,7 +528,7 @@ WebSocket handshake naďalej vyžaduje platnú prístupovú cookie, platnú serv
 session a povolený `Origin`. Klient sa pripojí k projektovej miestnosti udalosťou
 `joinProject` s payloadom `"clproject1"`. Odpoveď je
 `{ "joined": "clproject1" }`; neprihlásený alebo neoprávnený klient sa do
-miestnosti nedostane. Existujúca udalosť `joinTeam` zostáva podporovaná.
+miestnosti nedostane.
 
 ### WebSocket eventy (server → klient)
 

@@ -8,13 +8,11 @@ import {
 import {
   Prisma,
   TaskStatus,
-  TeamInvitationStatus,
   TeamRole,
 } from '../generated/prisma/client';
 import { teamManagerRoles } from './team-permissions';
 import { PrismaService } from '../database/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
-import { AddTeamMemberDto } from './dto/add-team-member.dto';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 
@@ -26,7 +24,6 @@ type TeamProgress = {
 };
 
 const MAX_TEAMS_PER_USER = 10;
-const MAX_TEAM_MEMBERS = 100;
 
 @Injectable()
 export class TeamsService {
@@ -182,83 +179,6 @@ export class TeamsService {
     }
   }
 
-  async addMember(
-    teamId: string,
-    actorId: string,
-    addTeamMemberDto: AddTeamMemberDto,
-  ) {
-    const member = await this.prisma.user.findUnique({
-      where: { email: addTeamMemberDto.email },
-      select: { id: true },
-    });
-    if (!member) {
-      throw new NotFoundException('Používateľský účet sa nenašiel.');
-    }
-
-    try {
-      return await this.prisma.$transaction(async (transaction) => {
-        await this.lockUser(transaction, member.id);
-        await this.lockTeam(transaction, teamId);
-        await this.requireManager(teamId, actorId, transaction);
-
-        const existingMembership = await transaction.teamMember.findUnique({
-          where: { teamId_userId: { teamId, userId: member.id } },
-          select: { userId: true },
-        });
-        if (existingMembership) {
-          throw new ConflictException('Používateľ je už členom tímu.');
-        }
-
-        const userMembershipCount = await transaction.teamMember.count({
-          where: { userId: member.id },
-        });
-        if (userMembershipCount >= MAX_TEAMS_PER_USER) {
-          throw new ConflictException(
-            `Používateľ môže byť členom najviac ${MAX_TEAMS_PER_USER} tímov.`,
-          );
-        }
-
-        const teamMemberCount = await transaction.teamMember.count({
-          where: { teamId },
-        });
-        if (teamMemberCount >= MAX_TEAM_MEMBERS) {
-          throw new ConflictException(
-            `Tím môže mať najviac ${MAX_TEAM_MEMBERS} členov.`,
-          );
-        }
-
-        const membership = await transaction.teamMember.create({
-          data: { teamId, userId: member.id, role: TeamRole.MEMBER },
-          include: {
-            user: { select: { id: true, email: true, displayName: true } },
-          },
-        });
-
-        await transaction.teamInvitation.deleteMany({
-          where: {
-            teamId,
-            invitedUserId: member.id,
-            status: TeamInvitationStatus.PENDING,
-          },
-        });
-
-        return membership;
-      });
-    } catch (error) {
-      if (error instanceof ConflictException) {
-        throw error;
-      }
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException('Používateľ je už členom tímu.');
-      }
-
-      throw error;
-    }
-  }
-
   async removeMember(teamId: string, actorId: string, memberId: string) {
     if (actorId === memberId) {
       throw new BadRequestException(
@@ -310,7 +230,7 @@ export class TeamsService {
       return projectIds;
     });
 
-    this.events.removeTeamAccess(memberId, teamId, projectIds);
+    this.events.removeProjectAccess(memberId, projectIds);
     return { success: true };
   }
 
@@ -459,13 +379,13 @@ export class TeamsService {
 
       switch (status) {
         case TaskStatus.TODO:
-          progress.todo = count;
+          progress.todo += count;
           break;
         case TaskStatus.IN_PROGRESS:
-          progress.inProgress = count;
+          progress.inProgress += count;
           break;
         case TaskStatus.DONE:
-          progress.done = count;
+          progress.done += count;
           break;
       }
     }

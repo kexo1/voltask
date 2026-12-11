@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client'
+import { refreshAuthSession } from '../../shared/api/apiFetch'
 import type { RealtimeNotification } from './RealtimeContext'
 
 // Stavy spojenia a udalosti, ktore moze odoberat board alebo UI upozorneni.
@@ -8,7 +9,7 @@ export type ProjectConnectionStatus =
   | 'disconnected'
   | 'error'
 
-export type ProjectSocketHandlers = {
+type ProjectSocketHandlers = {
   onStatusChange?: (status: ProjectConnectionStatus) => void
   onTaskCreated?: (task: unknown) => void
   onTaskUpdated?: (task: unknown) => void
@@ -53,18 +54,6 @@ function isAuthenticationError(error: Error): boolean {
   return /authentication is required|vyžaduje sa prihlásenie|unauthorized|\b401\b/i.test(
     error.message,
   )
-}
-
-// Obnovi session cez cookie; token sa necita ani neposiela z JavaScriptu.
-async function refreshSession(): Promise<void> {
-  const response = await fetch('/api/auth/refresh', {
-    method: 'POST',
-    credentials: 'include',
-  })
-
-  if (!response.ok) {
-    throw new Error('Obnovenie prihlásenia zlyhalo.')
-  }
 }
 
 // Vytvori spojenie s projektovou room a poskytne ho odberatelom udalosti.
@@ -151,7 +140,11 @@ export function connectProjectSocket(
     refreshing = true
     refreshAttempted = true
     try {
-      await refreshSession()
+      const refreshed = await refreshAuthSession()
+      if (!refreshed) {
+        stopWithError()
+        return
+      }
       if (!disposed) {
         reconnectDelay = INITIAL_RECONNECT_DELAY_MS
         setStatus('connecting')

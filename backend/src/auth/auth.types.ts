@@ -10,7 +10,7 @@ export type AuthUserResponse = {
   createdAt: Date;
 };
 
-export type AuthCookieOptions = {
+type AuthCookieOptions = {
   httpOnly: boolean;
   secure: boolean;
   sameSite: 'lax';

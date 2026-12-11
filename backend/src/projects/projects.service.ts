@@ -9,10 +9,12 @@ import {
 import { Prisma, TeamRole } from '../generated/prisma/client';
 import { teamManagerRoles } from '../teams/team-permissions';
 import { PrismaService } from '../database/prisma.service';
+import { EventsGateway } from '../events/events.gateway';
 import { DiscordService } from '../notifications/discord.service';
 import { AddProjectMemberDto } from './dto/add-project-member.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import { accessibleProjectsWhere } from './project-access';
 
 const MAX_PROJECT_MEMBERS = 100;
 
@@ -30,29 +32,12 @@ const projectInclude = {
   _count: { select: { members: true, tasks: true } },
 } satisfies Prisma.ProjectInclude;
 
-function accessibleProjectsWhere(userId: string): Prisma.ProjectWhereInput {
-  return {
-    OR: [
-      { teamId: null, ownerId: userId },
-      {
-        team: {
-          is: { members: { some: { userId, role: { in: teamManagerRoles } } } },
-        },
-      },
-      {
-        teamId: { not: null },
-        members: { some: { userId } },
-        team: { is: { members: { some: { userId } } } },
-      },
-    ],
-  };
-}
-
 @Injectable()
 export class ProjectsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly discordService: DiscordService,
+    private readonly eventsGateway: EventsGateway,
   ) {}
 
   async findAll(userId: string) {
@@ -271,52 +256,63 @@ export class ProjectsService {
   }
 
   async removeMember(projectId: string, actorId: string, userId: string) {
-    return this.prisma.$transaction(async (transaction) => {
-      await this.lockProject(transaction, projectId);
-      const project = await this.requireManager(
-        projectId,
-        actorId,
-        transaction,
-      );
-      if (!project.teamId) {
-        throw new BadRequestException(
-          'Osobné projekty nemôžu mať ďalších členov.',
+    const shouldEvictRealtime = await this.prisma.$transaction(
+      async (transaction) => {
+        await this.lockProject(transaction, projectId);
+        const project = await this.requireManager(
+          projectId,
+          actorId,
+          transaction,
         );
-      }
+        if (!project.teamId) {
+          throw new BadRequestException(
+            'Osobné projekty nemôžu mať ďalších členov.',
+          );
+        }
 
-      if (userId === actorId || userId === project.ownerId) {
-        throw new ForbiddenException(
-          'Z projektu nemôžete odobrať jeho vlastníka ani seba.',
+        if (userId === actorId || userId === project.ownerId) {
+          throw new ForbiddenException(
+            'Z projektu nemôžete odobrať jeho vlastníka ani seba.',
+          );
+        }
+
+        const teamMembership = await transaction.teamMember.findUnique({
+          where: { teamId_userId: { teamId: project.teamId, userId } },
+          select: { role: true },
+        });
+        if (teamMembership?.role === TeamRole.OWNER) {
+          throw new ForbiddenException(
+            'Vlastníka tímu nie je možné odobrať z projektu.',
+          );
+        }
+
+        const membership = await transaction.projectMember.findUnique({
+          where: { projectId_userId: { projectId, userId } },
+          select: { userId: true },
+        });
+        if (!membership) {
+          throw new NotFoundException('Člen projektu sa nenašiel.');
+        }
+
+        await transaction.projectMember.delete({
+          where: { projectId_userId: { projectId, userId } },
+        });
+        await transaction.task.updateMany({
+          where: { projectId, assigneeId: userId },
+          data: { assigneeId: null },
+        });
+
+        return (
+          !teamMembership || !teamManagerRoles.includes(teamMembership.role)
         );
-      }
+      },
+    );
 
-      const teamMembership = await transaction.teamMember.findUnique({
-        where: { teamId_userId: { teamId: project.teamId, userId } },
-        select: { role: true },
-      });
-      if (teamMembership?.role === TeamRole.OWNER) {
-        throw new ForbiddenException(
-          'Vlastníka tímu nie je možné odobrať z projektu.',
-        );
-      }
+    if (shouldEvictRealtime) {
+      this.eventsGateway.removeProjectAccess(userId, [projectId]);
+    }
 
-      const membership = await transaction.projectMember.findUnique({
-        where: { projectId_userId: { projectId, userId } },
-        select: { userId: true },
-      });
-      if (!membership) {
-        throw new NotFoundException('Člen projektu sa nenašiel.');
-      }
-
-      await transaction.projectMember.delete({
-        where: { projectId_userId: { projectId, userId } },
-      });
-      await transaction.task.updateMany({
-        where: { projectId, assigneeId: userId },
-        data: { assigneeId: null },
-      });
-      return { success: true, projectId, userId };
-    });
+    return { success: true, projectId, userId };
   }
 
   async requireAccess(

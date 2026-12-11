@@ -92,19 +92,27 @@ export default function TaskDetailPanel({
     const trimmedTitle = title.trim()
     if (!trimmedTitle) return
 
-    await onUpdateTask({
-      title: trimmedTitle,
-      description: description.trim() || null,
-      assigneeId: assigneeId || null,
-    })
-    setIsEditing(false)
+    try {
+      await onUpdateTask({
+        title: trimmedTitle,
+        description: description.trim() || null,
+        assigneeId: assigneeId || null,
+      })
+      setIsEditing(false)
+    } catch {
+      // Chyba sa zobrazuje v nadradenom stave; formulár ostane otvorený na opravu.
+    }
   }
 
   async function handleAddDependency(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedDependencyId) return
-    await onAddDependency(selectedDependencyId)
-    setSelectedDependencyId('')
+    try {
+      await onAddDependency(selectedDependencyId)
+      setSelectedDependencyId('')
+    } catch {
+      // Chyba sa zobrazuje v nadradenom stave.
+    }
   }
 
   return (

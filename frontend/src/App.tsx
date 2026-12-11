@@ -7,7 +7,6 @@ import {
   Routes,
   useLocation,
   useNavigate,
-  useParams,
 } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import './components/AppShell.css'
@@ -66,13 +65,6 @@ function RegisterRoute({ onLogin }: { onLogin: (user: AuthUser) => void }) {
       onLogin={() => navigate('/login')}
       onSuccess={(response) => onLogin(response.user)}
     />
-  )
-}
-
-function LegacyTeamBoardRoute() {
-  const { teamId } = useParams()
-  return (
-    <Navigate to={teamId ? `/projects?team=${encodeURIComponent(teamId)}` : '/teams'} replace />
   )
 }
 
@@ -143,16 +135,9 @@ export default function App() {
               element={user && <ProjectBoardPage userId={user.id} />}
             />
             <Route path="/teams" element={user && <TeamsPage userId={user.id} />} />
-            <Route path="/teams/:teamId/board" element={<LegacyTeamBoardRoute />} />
             <Route
               path="/profile"
-              element={
-                user ? (
-                  <ProfilePage user={user} onUserUpdated={setAuthenticatedUser} />
-                ) : (
-                  <Navigate to="/login" replace />
-                )
-              }
+              element={user && <ProfilePage user={user} onUserUpdated={setAuthenticatedUser} />}
             />
           </Route>
         </Route>
@@ -176,7 +161,6 @@ export default function App() {
             )
           }
         />
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </RealtimeProvider>

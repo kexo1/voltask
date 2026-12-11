@@ -8,6 +8,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -67,6 +68,7 @@ export class ProjectsController {
   }
 
   @Post(':id/webhook/test')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   testWebhook(
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
