@@ -169,6 +169,17 @@ export class TasksService {
         throw new NotFoundException(`Úloha "${id}" sa nenašla.`);
       }
 
+      if (
+        updateTaskDto.status !== undefined &&
+        updateTaskDto.status !== existing.status
+      ) {
+        await this.assertDependenciesDone(
+          id,
+          updateTaskDto.status,
+          transaction,
+        );
+      }
+
       if (typeof updateTaskDto.assigneeId === 'string') {
         await this.ensureProjectMember(
           transaction,
@@ -244,21 +255,32 @@ export class TasksService {
     status: TaskStatus,
     userId: string,
   ) {
-    await this.projectsService.requireAccess(projectId, userId);
-    const task = await this.prisma.task.findFirst({
-      where: { id, projectId },
-      select: { id: true, status: true },
-    });
+    const result = await this.prisma.$transaction(async (transaction) => {
+      await this.lockProject(transaction, projectId);
+      await this.projectsService.requireAccess(projectId, userId, transaction);
 
-    if (!task) {
-      throw new NotFoundException(`Úloha "${id}" sa nenašla.`);
-    }
+      const task = await transaction.task.findFirst({
+        where: { id, projectId },
+        select: { id: true, status: true },
+      });
 
-    const updatedTask = await this.prisma.task.update({
-      where: { id, projectId },
-      data: { status },
-      include: taskInclude,
+      if (!task) {
+        throw new NotFoundException(`Úloha "${id}" sa nenašla.`);
+      }
+
+      if (task.status !== status) {
+        await this.assertDependenciesDone(id, status, transaction);
+      }
+
+      const updatedTask = await transaction.task.update({
+        where: { id, projectId },
+        data: { status },
+        include: taskInclude,
+      });
+
+      return { task, updatedTask };
     });
+    const { task, updatedTask } = result;
 
     this.eventsGateway.emitToProject(
       updatedTask.projectId,
@@ -280,6 +302,40 @@ export class TasksService {
     }
 
     return updatedTask;
+  }
+
+  private async assertDependenciesDone(
+    taskId: string,
+    targetStatus: TaskStatus,
+    transaction: Prisma.TransactionClient,
+  ): Promise<void> {
+    if (
+      targetStatus !== TaskStatus.IN_PROGRESS &&
+      targetStatus !== TaskStatus.DONE
+    ) {
+      return;
+    }
+
+    const dependencies = await transaction.taskDependency.findMany({
+      where: { taskId },
+      select: {
+        dependsOn: {
+          select: { id: true, title: true, status: true },
+        },
+      },
+    });
+
+    const blockingTasks = dependencies
+      .map((dependency) => dependency.dependsOn)
+      .filter((dependency) => dependency.status !== TaskStatus.DONE);
+
+    if (blockingTasks.length > 0) {
+      throw new ConflictException({
+        statusCode: 409,
+        message: 'Úloha je blokovaná nedokončenými závislosťami',
+        blockingTasks,
+      });
+    }
   }
 
   async addDependency(
