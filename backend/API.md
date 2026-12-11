@@ -559,3 +559,9 @@ Emitovaný po zmazaní úlohy.
   "taskId": "cltask1"
 }
 ```
+
+#### `notification:new`
+
+Emitovaný do osobného room-u `user:<userId>` hneď po vytvorení novej
+perzistentnej notifikácie. Payload má rovnaký tvar ako položka v poli `items`
+z `GET /api/notifications`.
