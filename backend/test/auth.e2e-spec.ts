@@ -212,13 +212,20 @@ describe('E2E: Autentifikácia a oprávnenia', () => {
     expect(createResponse.status).toBe(201);
     teamId = createResponse.body.id;
 
-    const addResponse = await request(app.getHttpServer())
-      .post(`/api/teams/${teamId}/members`)
+    const inviteResponse = await request(app.getHttpServer())
+      .post(`/api/teams/${teamId}/invitations`)
       .set('Origin', origin)
       .set('Cookie', ownerCookies)
       .send({ email: member.email });
 
-    expect(addResponse.status).toBe(201);
+    expect(inviteResponse.status).toBe(201);
+
+    const acceptResponse = await request(app.getHttpServer())
+      .post(`/api/invitations/${inviteResponse.body.id}/accept`)
+      .set('Origin', origin)
+      .set('Cookie', memberCookies);
+
+    expect(acceptResponse.status).toBe(201);
 
     const ownerTeamResponse = await request(app.getHttpServer())
       .get(`/api/teams/${teamId}`)

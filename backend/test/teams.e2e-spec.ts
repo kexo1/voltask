@@ -26,6 +26,7 @@ describe('E2E: Tímy', () => {
   let otherMemberId = '';
   let ownerCookies = '';
   let memberCookies = '';
+  let otherMemberCookies = '';
   const userIds: string[] = [];
   const teamIds: string[] = [];
 
@@ -76,6 +77,7 @@ describe('E2E: Tímy', () => {
         memberCookies = cookieHeader(loginResponse.headers['set-cookie']);
       } else if (account === otherMember) {
         otherMemberId = user.id;
+        otherMemberCookies = cookieHeader(loginResponse.headers['set-cookie']);
       }
     }
   });
@@ -117,13 +119,23 @@ describe('E2E: Tímy', () => {
     return team;
   }
 
-  async function addMember(teamId: string, email: string) {
-    // Člena pridávame cez API, aby sa overila validácia aj oprávnenie vlastníka.
-    return request(app.getHttpServer())
-      .post(`/api/teams/${teamId}/members`)
+  async function inviteAndAccept(
+    teamId: string,
+    email: string,
+    inviteeCookies: string,
+  ) {
+    // Do tímu sa vstupuje výhradne cez pozvánku a jej prijatie.
+    const inviteResponse = await request(app.getHttpServer())
+      .post(`/api/teams/${teamId}/invitations`)
       .set('Origin', origin)
       .set('Cookie', ownerCookies)
       .send({ email });
+    expect(inviteResponse.status).toBe(201);
+
+    return request(app.getHttpServer())
+      .post(`/api/invitations/${inviteResponse.body.id}/accept`)
+      .set('Origin', origin)
+      .set('Cookie', inviteeCookies);
   }
 
   it('vytvorí tím a priradí jeho tvorcovi rolu OWNER', async () => {
@@ -164,15 +176,16 @@ describe('E2E: Tímy', () => {
     });
   });
 
-  it('vlastník pridá a odstráni člena tímu', async () => {
+  it('vlastník pozve a odstráni člena tímu', async () => {
     const team = await createTeamFixture('Tím členstva');
-    const addResponse = await addMember(
+    const acceptResponse = await inviteAndAccept(
       team.id,
       `teams_member_${suffix}@voltask.test`,
+      memberCookies,
     );
 
-    expect(addResponse.status).toBe(201);
-    expect(addResponse.body).toMatchObject({
+    expect(acceptResponse.status).toBe(201);
+    expect(acceptResponse.body.membership).toMatchObject({
       teamId: team.id,
       userId: memberId,
       role: 'MEMBER',
@@ -239,11 +252,12 @@ describe('E2E: Tímy', () => {
 
   it('vlastník povýši člena na ADMIN a pôvodný vlastník zostane jediným OWNER', async () => {
     const team = await createTeamFixture('Tím rolí');
-    const addResponse = await addMember(
+    const acceptResponse = await inviteAndAccept(
       team.id,
       `teams_member_${suffix}@voltask.test`,
+      memberCookies,
     );
-    expect(addResponse.status).toBe(201);
+    expect(acceptResponse.status).toBe(201);
 
     const promoteResponse = await request(app.getHttpServer())
       .patch(`/api/teams/${team.id}/members/${memberId}/role`)
@@ -296,17 +310,19 @@ describe('E2E: Tímy', () => {
 
   it('člen tímu nemôže meniť roly ani odstraňovať členov', async () => {
     const team = await createTeamFixture('Tím oprávnení');
-    const memberResponse = await addMember(
+    const memberResponse = await inviteAndAccept(
       team.id,
       `teams_member_${suffix}@voltask.test`,
+      memberCookies,
     );
-    const otherMemberResponse = await addMember(
+    const otherMemberResponse = await inviteAndAccept(
       team.id,
       `teams_other_${suffix}@voltask.test`,
+      otherMemberCookies,
     );
     expect(memberResponse.status).toBe(201);
     expect(otherMemberResponse.status).toBe(201);
-    expect(otherMemberResponse.body.userId).toBe(otherMemberId);
+    expect(otherMemberResponse.body.membership.userId).toBe(otherMemberId);
 
     // Člen skúša spravovať iného používateľa, nie sám seba.
     const roleResponse = await request(app.getHttpServer())
@@ -349,11 +365,12 @@ describe('E2E: Tímy', () => {
     expect(invalidTeamResponse.status).toBe(400);
 
     const team = await createTeamFixture('Tím na validáciu');
-    const invalidMemberResponse = await addMember(
-      team.id,
-      'neplatny-email',
-    );
-    expect(invalidMemberResponse.status).toBe(400);
+    const invalidInvitationResponse = await request(app.getHttpServer())
+      .post(`/api/teams/${team.id}/invitations`)
+      .set('Origin', origin)
+      .set('Cookie', ownerCookies)
+      .send({ email: 'neplatny-email' });
+    expect(invalidInvitationResponse.status).toBe(400);
   });
 
   it('vráti 401 pri požiadavkách bez prihlásenia', async () => {
