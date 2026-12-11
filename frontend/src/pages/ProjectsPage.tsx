@@ -6,10 +6,11 @@ import Modal from '../components/Modal'
 import ProjectList from '../components/ProjectList'
 import ProjectsBackLink from '../components/ProjectsBackLink'
 import WorkspaceLoad from '../components/WorkspaceLoad'
-import { loadProjectsAndTasks } from './projectTaskData'
+import { loadProjectsAndTasks, type ProjectTaskProgress } from './projectTaskData'
 import { useWorkspaceData } from './useWorkspaceData'
 import {
-  getOwnedTeams,
+  canManageTeam,
+  getManagedTeams,
   getTeam,
   projectBoardPath,
   requestWorkspace,
@@ -30,7 +31,7 @@ function CreateProject({
   onCreated: (project: Project) => void
 }) {
   const loadTeams = useCallback(
-    () => (personal || contextTeamId ? Promise.resolve([]) : getOwnedTeams(userId)),
+    () => (personal || contextTeamId ? Promise.resolve([]) : getManagedTeams(userId)),
     [contextTeamId, personal, userId],
   )
   const { state, reload } = useWorkspaceData(loadTeams)
@@ -112,7 +113,7 @@ function CreateProject({
             {state.status === 'loading' && <p role="status">Načítavam tímy…</p>}
             {state.status === 'error' && <WorkspaceLoad message={state.message} onRetry={reload} />}
             {state.status === 'ready' && !state.data.length && (
-              <p>Tímový projekt môže vytvoriť vlastník tímu.</p>
+              <p>Tímový projekt môže vytvoriť vlastník alebo správca tímu.</p>
             )}
           </>
         )}
@@ -159,19 +160,17 @@ export default function ProjectsPage({ userId }: { userId: string }) {
 function ProjectsView({ userId, teamId }: { userId: string; teamId?: string }) {
   const [search, setSearch] = useSearchParams()
   const loadTeams = useCallback(
-    async () => (teamId ? [await getTeam(teamId)] : getOwnedTeams(userId)),
-    [teamId, userId],
+    async () => (teamId ? getTeam(teamId) : null),
+    [teamId],
   )
   const { state, setState, reload } = useWorkspaceData(loadProjectsAndTasks)
-  const { state: teams, reload: reloadTeams } = useWorkspaceData(loadTeams)
+  const { state: teamState, reload: reloadTeam } = useWorkspaceData(loadTeams)
   const [inlineOpen, setInlineOpen] = useState(false)
   const focusCreateTrigger = useRef(false)
   const [created, setCreated] = useState<Project | null>(null)
-  const [query, setQuery] = useState('')
-  const [projectFilter, setProjectFilter] = useState<'all' | 'personal' | 'team'>('all')
   const create = teamId ? null : search.get('create')
-  const team = teamId && teams.status === 'ready' ? teams.data[0] : undefined
-  const ownsTeam = team?.members.some(({ role, user }) => role === 'OWNER' && user.id === userId)
+  const team = teamState.status === 'ready' ? teamState.data : null
+  const managesTeam = team?.members.some(({ role, user }) => canManageTeam(role) && user.id === userId)
 
   function closeCreate() {
     setSearch(
@@ -189,26 +188,11 @@ function ProjectsView({ userId, teamId }: { userId: string; teamId?: string }) {
     setInlineOpen(false)
   }
 
-  const allProjects =
-    state.status === 'ready'
-      ? state.data.projects.filter((project) => !teamId || project.team?.id === teamId)
-      : null
-  const normalizedQuery = query.trim().toLocaleLowerCase()
-  const projects = allProjects?.filter((project) => {
-    if (!teamId && projectFilter === 'personal' && project.team) return false
-    if (!teamId && projectFilter === 'team' && !project.team) return false
-    if (!normalizedQuery) return true
-    return [project.name, project.description ?? '', project.team?.name ?? '']
-      .join(' ')
-      .toLocaleLowerCase()
-      .includes(normalizedQuery)
-  })
-
   return (
     <section className="app-page">
       {teamId && (
         <div>
-          <ProjectsBackLink />
+          <ProjectsBackLink toTeams />
         </div>
       )}
       <div className="app-page__heading">
@@ -231,7 +215,7 @@ function ProjectsView({ userId, teamId }: { userId: string; teamId?: string }) {
           </button>
         )}
       </div>
-      {teamId && ownsTeam && !inlineOpen && (
+      {teamId && managesTeam && !inlineOpen && (
         <div>
           <button
             className="app-button"
@@ -253,50 +237,20 @@ function ProjectsView({ userId, teamId }: { userId: string; teamId?: string }) {
           </button>
         </div>
       )}
-      <div className="projects-controls">
-        <label className="projects-search">
-          <span className="sr-only">Hľadať projekty</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Hľadať projekty…"
-          />
-        </label>
-        {!teamId && (
-          <div className="projects-filter" role="group" aria-label="Filtrovať projekty">
-            {([
-              ['all', 'Všetky'],
-              ['personal', 'Osobné'],
-              ['team', 'Tímové'],
-            ] as const).map(([filter, label]) => (
-              <button
-                key={filter}
-                className={`app-button app-button--secondary${projectFilter === filter ? ' is-active' : ''}`}
-                type="button"
-                aria-pressed={projectFilter === filter}
-                onClick={() => setProjectFilter(filter)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
       {created && (
         <div className="app-page__success app-page__success--with-action">
           <span role="status">Projekt „{created.name}“ bol vytvorený.</span>
-          <Link className="app-button app-button--secondary" to={projectBoardPath(created.id)}>
+          <Link className="app-button app-button--secondary" to={projectBoardPath(created.id, teamId)}>
             Otvoriť nástenku
           </Link>
         </div>
       )}
       {state.status === 'loading' && <WorkspaceLoad onRetry={reload} />}
       {state.status === 'error' && <WorkspaceLoad message={state.message} onRetry={reload} />}
-      {teams.status !== 'ready' && (teamId || projects?.some((project) => project.team)) && (
+      {teamId && teamState.status !== 'ready' && (
         <WorkspaceLoad
-          message={teams.status === 'error' ? teams.message : undefined}
-          onRetry={reloadTeams}
+          message={teamState.status === 'error' ? teamState.message : undefined}
+          onRetry={reloadTeam}
         />
       )}
       {teamId && inlineOpen && (
@@ -325,32 +279,31 @@ function ProjectsView({ userId, teamId }: { userId: string; teamId?: string }) {
           }}
         />
       )}
-      {projects &&
-        (projects.length ? (
-          <ProjectList projects={projects} taskProgress={state.status === 'ready' ? state.data.taskProgress : undefined} />
-        ) : (
-          allProjects?.length ? (
-            <div className="app-empty-state">
-              <p>Žiadne projekty nezodpovedajú zadanému vyhľadávaniu alebo filtru.</p>
-              <button
-                className="app-button app-button--secondary"
-                type="button"
-                onClick={() => {
-                  setQuery('')
-                  setProjectFilter('all')
-                }}
-              >
-                Zrušiť filtre
-              </button>
-            </div>
-          ) : (
-            <p>
-              {teamId
+      {state.status === 'ready' && (!teamId || team) && (
+        <>
+          {!teamId && (
+            <ProjectSection
+              title="Osobné projekty"
+              projects={state.data.projects.filter((project) => !project.team)}
+              taskProgress={state.data.taskProgress}
+              emptyMessage="Zatiaľ nemáte žiadne osobné projekty."
+            />
+          )}
+          <ProjectSection
+            title="Tímové projekty"
+            projects={state.data.projects.filter((project) =>
+              teamId ? project.team?.id === teamId : Boolean(project.team),
+            )}
+            taskProgress={state.data.taskProgress}
+            teamId={teamId}
+            emptyMessage={
+              teamId
                 ? 'V tomto tíme zatiaľ nemáte dostupné projekty.'
-                : 'Zatiaľ nemáte žiadne projekty.'}
-            </p>
-          )
-        ))}
+                : 'Zatiaľ nemáte žiadne tímové projekty.'
+            }
+          />
+        </>
+      )}
       {create && (
         <CreateProject
           key={create}
@@ -363,6 +316,31 @@ function ProjectsView({ userId, teamId }: { userId: string; teamId?: string }) {
             reload()
           }}
         />
+      )}
+    </section>
+  )
+}
+
+function ProjectSection({
+  title,
+  projects,
+  taskProgress,
+  teamId,
+  emptyMessage,
+}: {
+  title: string
+  projects: Project[]
+  taskProgress: Record<string, ProjectTaskProgress>
+  teamId?: string
+  emptyMessage: string
+}) {
+  return (
+    <section className="project-section">
+      <h2 className="app-card__title">{title}</h2>
+      {projects.length > 0 ? (
+        <ProjectList projects={projects} taskProgress={taskProgress} teamId={teamId} />
+      ) : (
+        <p>{emptyMessage}</p>
       )}
     </section>
   )

@@ -1,7 +1,8 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import plusIcon from '../assets/icons/plus.svg'
+import trashIcon from '../assets/icons/trash.svg'
 import AppIcon from './AppIcon'
-import { getTeam, requestWorkspace, type Project, type ProjectMember } from '../pages/workspaceApi'
+import { canManageTeam, getTeam, requestWorkspace, type Project, type ProjectMember } from '../pages/workspaceApi'
 import { useWorkspaceData } from '../pages/useWorkspaceData'
 import Modal from './Modal'
 import WorkspaceLoad from './WorkspaceLoad'
@@ -10,6 +11,7 @@ function ManageMembers({
   teamId,
   userId,
   projectId,
+  ownerId,
   members,
   onChange,
   onClose,
@@ -17,6 +19,7 @@ function ManageMembers({
   teamId: string
   userId: string
   projectId: string
+  ownerId: string
   members: ProjectMember[]
   onChange: (members: ProjectMember[], removedUserId?: string) => void
   onClose: () => void
@@ -75,9 +78,12 @@ function ManageMembers({
     }
   }
 
-  const isOwner =
+  const managesTeam =
     state.status === 'ready' &&
-    state.data.members.some(({ role, user }) => role === 'OWNER' && user.id === userId)
+    state.data.members.some(({ role, user }) => canManageTeam(role) && user.id === userId)
+  const teamOwnerId = state.status === 'ready'
+    ? state.data.members.find(({ role }) => role === 'OWNER')?.user.id
+    : undefined
   const available =
     state.status === 'ready'
       ? state.data.members.filter(
@@ -95,15 +101,19 @@ function ManageMembers({
         {members.map((member) => (
           <li className="app-page__team-item" key={member.userId}>
             <span>{member.user.displayName}</span>
-            {isOwner && (
+            {managesTeam &&
+              member.userId !== userId &&
+              member.userId !== ownerId &&
+              member.userId !== teamOwnerId && (
               <button
-                className="app-button app-button--danger"
+                className="app-button app-button--icon app-button--remove-member"
                 type="button"
                 disabled={busy}
                 onClick={() => void remove(member)}
                 aria-label={`Odobrať člena ${member.user.displayName}`}
+                title="Odobrať člena"
               >
-                Odobrať
+                <AppIcon src={trashIcon} />
               </button>
             )}
           </li>
@@ -115,7 +125,7 @@ function ManageMembers({
           message={state.status === 'error' ? state.message : undefined}
         />
       )}
-      {isOwner &&
+      {managesTeam &&
         (available.length ? (
           <form className="app-form" onSubmit={add}>
             <label htmlFor="new-project-member">Pridať člena tímu</label>
@@ -192,6 +202,7 @@ export default function ProjectMembers({
         <ManageMembers
           teamId={project.team.id}
           projectId={project.id}
+          ownerId={project.ownerId}
           userId={userId}
           members={members}
           onChange={onChange}

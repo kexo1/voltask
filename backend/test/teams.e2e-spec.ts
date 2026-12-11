@@ -194,7 +194,50 @@ describe('E2E: Tímy', () => {
     expect(detailResponse.body.members).toHaveLength(1);
   });
 
-  it('vlastník zmení rolu člena na OWNER a späť na MEMBER', async () => {
+  it.each(['MEMBER', 'ADMIN'] as const)('používateľ s rolou %s môže opustiť tím', async (role) => {
+    const team = await createTeamFixture(`Odchod ${role}`);
+    await prisma.teamMember.create({ data: { teamId: team.id, userId: memberId, role } });
+    const project = await prisma.project.create({
+      data: {
+        teamId: team.id,
+        ownerId: ownerId,
+        name: 'Tímový projekt',
+        members: { create: { userId: memberId } },
+      },
+    });
+    const task = await prisma.task.create({
+      data: { title: 'Priradená úloha', projectId: project.id, creatorId: ownerId, assigneeId: memberId },
+    });
+
+    const response = await request(app.getHttpServer())
+      .delete(`/api/teams/${team.id}/members/me`)
+      .set('Origin', origin)
+      .set('Cookie', memberCookies);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ success: true });
+    const members = await prisma.teamMember.findMany({
+      where: { teamId: team.id },
+      select: { userId: true, role: true },
+    });
+    expect(members).toEqual([{ userId: ownerId, role: 'OWNER' }]);
+    expect(await prisma.projectMember.count({ where: { projectId: project.id, userId: memberId } })).toBe(0);
+    expect(await prisma.task.findUnique({ where: { id: task.id }, select: { assigneeId: true } }))
+      .toEqual({ assigneeId: null });
+
+    const projectResponse = await request(app.getHttpServer())
+      .get(`/api/projects/${project.id}`)
+      .set('Cookie', memberCookies);
+    expect(projectResponse.status).toBe(404);
+
+    const ownerResponse = await request(app.getHttpServer())
+      .delete(`/api/teams/${team.id}/members/me`)
+      .set('Origin', origin)
+      .set('Cookie', ownerCookies);
+    expect(ownerResponse.status).toBe(403);
+  });
+
+  it('vlastník povýši člena na ADMIN a pôvodný vlastník zostane jediným OWNER', async () => {
     const team = await createTeamFixture('Tím rolí');
     const addResponse = await addMember(
       team.id,
@@ -202,14 +245,45 @@ describe('E2E: Tímy', () => {
     );
     expect(addResponse.status).toBe(201);
 
-    // Pôvodný vlastník zostáva v tíme, takže možno bezpečne otestovať oba smery.
     const promoteResponse = await request(app.getHttpServer())
       .patch(`/api/teams/${team.id}/members/${memberId}/role`)
       .set('Origin', origin)
       .set('Cookie', ownerCookies)
       .send({ role: 'OWNER' });
     expect(promoteResponse.status).toBe(200);
-    expect(promoteResponse.body.role).toBe('OWNER');
+    expect(promoteResponse.body.role).toBe('ADMIN');
+
+    const ownerRows = await prisma.teamMember.findMany({
+      where: { teamId: team.id, role: 'OWNER' },
+      select: { userId: true },
+    });
+    expect(ownerRows).toEqual([{ userId: ownerId }]);
+
+    const renameResponse = await request(app.getHttpServer())
+      .patch(`/api/teams/${team.id}`)
+      .set('Origin', origin)
+      .set('Cookie', memberCookies)
+      .send({ name: 'Premenovaný správcom' });
+    expect(renameResponse.status).toBe(200);
+
+    const changeOwnerResponse = await request(app.getHttpServer())
+      .patch(`/api/teams/${team.id}/members/${ownerId}/role`)
+      .set('Origin', origin)
+      .set('Cookie', memberCookies)
+      .send({ role: 'MEMBER' });
+    expect(changeOwnerResponse.status).toBe(403);
+
+    const removeOwnerResponse = await request(app.getHttpServer())
+      .delete(`/api/teams/${team.id}/members/${ownerId}`)
+      .set('Origin', origin)
+      .set('Cookie', memberCookies);
+    expect(removeOwnerResponse.status).toBe(403);
+
+    const deleteTeamResponse = await request(app.getHttpServer())
+      .delete(`/api/teams/${team.id}`)
+      .set('Origin', origin)
+      .set('Cookie', memberCookies);
+    expect(deleteTeamResponse.status).toBe(403);
 
     const demoteResponse = await request(app.getHttpServer())
       .patch(`/api/teams/${team.id}/members/${memberId}/role`)

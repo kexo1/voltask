@@ -302,6 +302,16 @@ html body .auth-page .auth-form__field input:focus {
   text-decoration: none;
 }
 
+.app-nav__notification-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-start: 4px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--color-error-text);
+}
+
 .app-nav__link:hover,
 .app-nav__link.is-active {
   color: var(--brand-blue-dark);
@@ -557,56 +567,13 @@ html body .auth-page .auth-form__field input:focus {
   font-size: 13px;
 }
 
-.projects-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.projects-search {
-  flex: 1 1 220px;
-}
-
-.projects-search input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg);
-  color: var(--color-text-heading);
-  font: inherit;
-  font-size: 14px;
-}
-
-.projects-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.projects-filter .app-button {
-  min-height: 34px;
-  padding: 0 10px;
-  font-size: 13px;
-}
-
-.projects-filter .app-button.is-active {
-  border-color: var(--color-accent-border);
-  background: var(--color-accent-bg);
-  color: var(--brand-blue-dark);
-}
-
-.app-empty-state {
+.project-section {
   display: grid;
-  justify-items: start;
   gap: var(--space-3);
-  padding: var(--space-5);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
+}
+
+.project-section > p {
+  margin: 0;
   color: var(--color-muted);
 }
 
@@ -694,6 +661,23 @@ html body .auth-page .auth-form__field input:focus {
   background: var(--color-bg);
 }
 
+.team-invitations__identity {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team-invitations__icon {
+  display: grid;
+  flex: 0 0 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 8px;
+  color: #fff;
+}
+
 .team-invitations__item p {
   margin: 0 0 4px;
 }
@@ -718,6 +702,28 @@ html body .auth-page .auth-form__field input:focus {
   gap: var(--space-2);
   padding: 10px 0;
   border-bottom: 1px solid var(--color-border-soft);
+}
+
+.team-management__member-identity,
+.team-management__avatar-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team-management__member-identity .app-page__team-avatar,
+.team-management__avatar-picker .app-page__team-avatar {
+  flex: 0 0 28px;
+  height: 28px;
+  margin-left: 0;
+  font-size: 11px;
+}
+
+.team-management__avatar-picker input[type='color'] {
+  width: 52px;
+  padding: 4px;
 }
 
 .team-management__member-name {
@@ -921,9 +927,13 @@ html body .auth-page .auth-form__field input:focus {
   color: var(--color-error);
 }
 
+.app-button--remove-member {
+  color: var(--color-error-text);
+}
+
 .app-button:disabled {
   opacity: 0.65;
-  cursor: wait;
+  cursor: not-allowed;
 }
 
 .app-shell :is(a, button, input, select, textarea, [role='button']):focus-visible {
@@ -1195,11 +1205,7 @@ html body .auth-page .auth-form__field input:focus {
 /* Mobilná navigácia. */
 @media (max-width: 520px) {
   .team-management__member {
-    grid-template-columns: minmax(0, 1fr) minmax(110px, 140px);
-  }
-
-  .team-management__member > .app-button {
-    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr) minmax(88px, 140px) auto;
   }
 
   .team-invitations__item {

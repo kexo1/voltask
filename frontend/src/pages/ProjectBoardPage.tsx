@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import ProjectsBackLink from '../components/ProjectsBackLink'
 import WorkspaceLoad from '../components/WorkspaceLoad'
 import BoardPage from './BoardPage'
@@ -12,13 +12,15 @@ function ProjectBoard({ projectId, userId }: { projectId: string; userId: string
     () => requestWorkspace<Project>(`/projects/${encodeURIComponent(projectId)}`),
     [projectId],
   )
+  const [search] = useSearchParams()
+  const teamContext = search.get('team') || undefined
   const { state, reload } = useWorkspaceData(load)
 
   if (state.status !== 'ready') {
     return (
       <section className="app-page">
         <div>
-          <ProjectsBackLink />
+          <ProjectsBackLink teamId={teamContext} />
         </div>
         <h1>Projekt</h1>
         <WorkspaceLoad
@@ -29,7 +31,13 @@ function ProjectBoard({ projectId, userId }: { projectId: string; userId: string
     )
   }
 
-  return <BoardPage project={state.data} userId={userId} />
+  return (
+    <BoardPage
+      project={state.data}
+      userId={userId}
+      teamContext={teamContext === state.data.team?.id ? teamContext : undefined}
+    />
+  )
 }
 
 export default function ProjectBoardPage({ userId }: { userId: string }) {

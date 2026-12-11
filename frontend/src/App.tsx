@@ -18,6 +18,8 @@ import LoginPage from './pages/LoginPage'
 import ProfilePage from './pages/ProfilePage'
 import RegisterPage from './pages/RegisterPage'
 import TeamsPage from './pages/TeamsPage'
+import { useWorkspaceData } from './pages/useWorkspaceData'
+import { getMyTeamInvitations } from './pages/workspaceApi'
 import { getCurrentUser, type AuthUser } from './pages/authApi'
 import { RealtimeProvider } from './features/realtime/RealtimeProvider'
 import { RealtimeNotifications } from './features/realtime/RealtimeNotifications'
@@ -29,12 +31,14 @@ type AuthState =
 
 function AppLayout({ onLogout }: { onLogout: () => void }) {
   const location = useLocation()
+  const invitations = useWorkspaceData(getMyTeamInvitations, 30_000)
+  const hasInvitations = invitations.state.status === 'ready' && invitations.state.data.length > 0
 
   return (
     <div className="app-shell">
-      <Navbar onLogout={onLogout} />
+      <Navbar onLogout={onLogout} hasInvitations={hasInvitations} />
       <div className="app-shell__main" key={location.pathname}>
-        <Outlet />
+        <Outlet context={invitations} />
       </div>
       <RealtimeNotifications />
     </div>

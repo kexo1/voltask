@@ -23,6 +23,7 @@ export class DiscordService {
   async sendToWebhookWithResult(
     url: string,
     embed: DiscordEmbed,
+    waitForConfirmation = false,
   ): Promise<boolean> {
     if (!isValidDiscordWebhookUrl(url)) {
       this.logger.warn('Discord webhook URL was rejected by validation');
@@ -30,7 +31,9 @@ export class DiscordService {
     }
 
     try {
-      const response = await fetch(url, {
+      const endpoint = new URL(url);
+      if (waitForConfirmation) endpoint.searchParams.set('wait', 'true');
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ embeds: [embed] }),
@@ -44,6 +47,7 @@ export class DiscordService {
         return false;
       }
 
+      await response.body?.cancel();
       return true;
     } catch {
       this.logger.error('Discord webhook request failed');

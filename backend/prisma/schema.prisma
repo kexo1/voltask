@@ -9,6 +9,7 @@ datasource db {
 
 enum TeamRole {
   OWNER
+  ADMIN
   MEMBER
 }
 
@@ -85,12 +86,13 @@ model Team {
 }
 
 model TeamMember {
-  teamId   String
-  userId   String
-  role     TeamRole @default(MEMBER)
-  joinedAt DateTime @default(now())
-  team     Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId      String
+  userId      String
+  role        TeamRole @default(MEMBER)
+  avatarColor String?
+  joinedAt    DateTime @default(now())
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([teamId, userId])
   @@index([userId])

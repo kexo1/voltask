@@ -160,6 +160,13 @@ export class EventsGateway implements OnGatewayConnection {
     return { joined: projectId };
   }
 
+  removeTeamAccess(userId: string, teamId: string, projectIds: string[]) {
+    this.server?.in(`user:${userId}`).socketsLeave([
+      `team:${teamId}`,
+      ...projectIds.map((id) => `project:${id}`),
+    ]);
+  }
+
   emitToTeam(teamId: string, event: string, payload: unknown) {
     this.server.to(`team:${teamId}`).emit(event, payload);
   }
