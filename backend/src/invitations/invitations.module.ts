@@ -9,6 +9,5 @@ import { TeamInvitationsController } from './team-invitations.controller';
   imports: [AuthModule, NotificationsModule],
   controllers: [TeamInvitationsController, InvitationsController],
   providers: [InvitationsService],
-  exports: [InvitationsService],
 })
 export class InvitationsModule {}

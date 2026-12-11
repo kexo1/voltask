@@ -54,26 +54,4 @@ export class DiscordService {
       return false;
     }
   }
-
-  async send(message: string): Promise<void> {
-    const url = process.env.DISCORD_WEBHOOK_URL;
-    if (!url) {
-      this.logger.warn('DISCORD_WEBHOOK_URL nie je nastavená, správa sa neposiela.');
-      return;
-    }
-
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: message }),
-        redirect: 'manual',
-      });
-      if (!response.ok) {
-        this.logger.error(`Discord webhook vrátil stav ${response.status}`);
-      }
-    } catch {
-      this.logger.error('Odoslanie na Discord zlyhalo');
-    }
-  }
 }

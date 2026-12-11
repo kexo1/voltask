@@ -22,13 +22,13 @@ export type RealtimeNotification = {
   createdAt: string
 }
 
-export type RealtimeEvent =
+type RealtimeEvent =
   | RealtimeTaskEvent
   | { type: 'notification'; notification: RealtimeNotification }
 
 export type RealtimeListener = (event: RealtimeEvent) => void
 
-export type RealtimeContextValue = {
+type RealtimeContextValue = {
   status: RealtimeStatus
   activeProjectId: string | null
   subscribe: (listener: RealtimeListener) => () => void
@@ -42,6 +42,5 @@ export const RealtimeContext = createContext<RealtimeContextValue>({
 
 export type RealtimeProviderProps = {
   authenticated: boolean
-  projectId?: string | null
   children: ReactNode
 }

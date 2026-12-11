@@ -2,10 +2,6 @@
    Voltask – obal aplikácie (app shell) a navigácia (AppShell.css)
    ========================================================================== */
 
-:root {
-  color-scheme: light;
-}
-
 html,
 body,
 #root {
@@ -370,22 +366,6 @@ html body .auth-page .auth-form__field input:focus {
   font-size: clamp(26px, 4vw, 32px);
   line-height: 1.2;
   letter-spacing: -0.6px;
-}
-
-.app-page__intro {
-  color: var(--color-muted);
-}
-
-.app-page__team-name {
-  width: fit-content;
-  margin: 0;
-  padding: 6px 12px;
-  border: 1px solid var(--color-accent-border);
-  border-radius: 999px;
-  background: var(--color-accent-bg);
-  color: var(--brand-blue-dark);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .app-page__heading {
@@ -781,10 +761,6 @@ html body .auth-page .auth-form__field input:focus {
   line-height: 1.3;
 }
 
-.app-card__text {
-  color: var(--color-text);
-}
-
 .app-card__actions {
   display: flex;
   flex-wrap: wrap;
@@ -902,14 +878,6 @@ html body .auth-page .auth-form__field input:focus {
   cursor: not-allowed;
 }
 
-.app-overflow-menu__item > span {
-  flex: 0 0 auto;
-  color: var(--color-muted);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-}
-
 .app-overflow-menu__item--danger {
   margin-top: 4px;
   border-top: 1px solid var(--color-border-soft);
@@ -969,8 +937,6 @@ html body .auth-page .auth-form__field input:focus {
   background: var(--color-error);
 }
 
-.app-project-list .app-button--danger,
-.app-page__team-item .app-button--danger:not(.app-button--icon),
 .task-detail-panel__delete {
   min-height: 34px;
   padding: 0 10px;
@@ -1040,7 +1006,6 @@ html body .auth-page .auth-form__field input:focus {
   box-shadow: var(--shadow-card);
 }
 
-.app-project-list > .app-card:has(.app-overflow-menu[open]),
 .app-page__team-item:has(.app-overflow-menu[open]) {
   position: relative;
   z-index: 1;
@@ -1095,10 +1060,6 @@ html body .auth-page .auth-form__field input:focus {
   color: var(--brand-blue-dark);
   font-size: 9px;
   font-weight: 700;
-}
-
-.app-project-list a:hover {
-  text-decoration: none;
 }
 
 .app-project-list__link:hover .app-card__title {

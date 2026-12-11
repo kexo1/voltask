@@ -12,28 +12,20 @@ import {
   type ProjectSocketConnection,
 } from './projectSocket'
 
-function getActiveProjectId(pathname: string, search: string): string | null {
-  const projectMatch = pathname.match(
-    /\/(?:projects?|projekty)\/([^/?#]+)(?:\/|$)/,
-  )
-  if (projectMatch) return decodeURIComponent(projectMatch[1])
-
-  const queryProjectId = new URLSearchParams(search).get('projectId')
-  return queryProjectId?.trim() ? queryProjectId : null
+function getActiveProjectId(pathname: string): string | null {
+  const projectMatch = pathname.match(/^\/projects\/([^/?#]+)(?:\/|$)/)
+  return projectMatch ? decodeURIComponent(projectMatch[1]) : null
 }
 
 export function RealtimeProvider({
   authenticated,
-  projectId: providedProjectId,
   children,
 }: RealtimeProviderProps) {
   const location = useLocation()
   const [status, setStatus] = useState<RealtimeStatus>('disconnected')
   const [statusProjectId, setStatusProjectId] = useState<string | null>(null)
   const listenersRef = useRef(new Set<RealtimeListener>())
-  const routedProjectId = getActiveProjectId(location.pathname, location.search)
-  const projectId =
-    providedProjectId?.trim() || routedProjectId
+  const projectId = getActiveProjectId(location.pathname)
   const activeProjectId = authenticated && projectId ? projectId : null
 
   useEffect(() => {

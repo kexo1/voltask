@@ -12,7 +12,7 @@ export type TeamDetail = Team & {
   members: { role: TeamRole; avatarColor: string | null; user: WorkspaceUser }[]
   projects: { id: string }[]
 }
-export type TeamInvitation = {
+type TeamInvitation = {
   id: string
   teamId: string
   invitedUserId: string
