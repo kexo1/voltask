@@ -8,11 +8,13 @@ import {
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import {
+  NotificationType,
   Prisma,
   TeamInvitationStatus,
   TeamRole,
 } from '../generated/prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateTeamInvitationDto } from './dto/create-team-invitation.dto';
 
 const MAX_TEAMS_PER_USER = 10;
@@ -49,7 +51,10 @@ const invitationInclude = {
 export class InvitationsService {
   private readonly logger = new Logger(InvitationsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async createTeamInvitation(
     teamId: string,
@@ -69,7 +74,7 @@ export class InvitationsService {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
 
-    return this.prisma.$transaction(async (transaction) => {
+    const invitation = await this.prisma.$transaction(async (transaction) => {
       await this.lockUser(transaction, invitedUser.id);
       await this.lockTeam(transaction, teamId);
       await this.requireOwner(teamId, actorId, transaction);
@@ -147,6 +152,23 @@ export class InvitationsService {
         include: invitationInclude,
       });
     });
+
+    try {
+      await this.notificationsService.createNotification({
+        userId: invitation.invitedUserId,
+        type: NotificationType.TEAM_INVITATION,
+        title: 'Pozvánka do tímu',
+        message: `Používateľ ${invitation.invitedBy.displayName} vás pozval do tímu „${invitation.team.name}“.`,
+        link: '/teams',
+      });
+    } catch (error) {
+      this.logger.error(
+        'Nepodarilo sa vytvoriť notifikáciu pre pozvánku do tímu.',
+        error as Error,
+      );
+    }
+
+    return invitation;
   }
 
   async findTeamInvitations(teamId: string, actorId: string) {

@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import {
   ConnectedSocket,
   MessageBody,
+  OnGatewayConnection,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -20,7 +21,7 @@ import { ProjectsService } from '../projects/projects.service';
     credentials: true,
   },
 })
-export class EventsGateway {
+export class EventsGateway implements OnGatewayConnection {
   @WebSocketServer()
   server!: Server;
 
@@ -105,6 +106,13 @@ export class EventsGateway {
     });
   }
 
+  async handleConnection(client: Socket) {
+    const userId = client.data.userId;
+    if (typeof userId === 'string') {
+      await client.join(`user:${userId}`);
+    }
+  }
+
   @SubscribeMessage('joinTeam')
   async handleJoinTeam(
     @MessageBody() teamId: unknown,
@@ -158,5 +166,9 @@ export class EventsGateway {
 
   emitToProject(projectId: string, event: string, payload: unknown) {
     this.server.to(`project:${projectId}`).emit(event, payload);
+  }
+
+  emitToUser(userId: string, event: string, payload: unknown) {
+    this.server?.to(`user:${userId}`).emit(event, payload);
   }
 }

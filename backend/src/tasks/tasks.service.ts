@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client';
+import { NotificationType, Prisma } from '../generated/prisma/client';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { TaskStatus } from '../generated/prisma/enums';
@@ -16,6 +16,7 @@ import {
   DiscordService,
   type DiscordEmbed,
 } from '../notifications/discord.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const MAX_TASKS_PER_PROJECT = 500;
 const DEFAULT_PAGE = 1;
@@ -56,6 +57,7 @@ export class TasksService {
     private readonly projectsService: ProjectsService,
     private readonly eventsGateway: EventsGateway,
     private readonly discordService: DiscordService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async findAll(
@@ -130,6 +132,10 @@ export class TasksService {
 
     this.eventsGateway.emitToProject(task.projectId, 'task:created', task);
     this.notifyTaskWebhook(task, creatorId, { type: 'created' });
+
+    if (task.assigneeId && task.assigneeId !== creatorId) {
+      await this.notifyTaskAssigned(task, task.assigneeId);
+    }
 
     return task;
   }
@@ -215,6 +221,19 @@ export class TasksService {
         assigneeId: updatedTask.assigneeId,
       });
     }
+    if (
+      updatedTask.assigneeId &&
+      updatedTask.assigneeId !== result.previousAssigneeId &&
+      updatedTask.assigneeId !== userId
+    ) {
+      await this.notifyTaskAssigned(updatedTask, updatedTask.assigneeId);
+    }
+    if (
+      result.previousStatus !== TaskStatus.DONE &&
+      updatedTask.status === TaskStatus.DONE
+    ) {
+      await this.notifyUnblockedDependents(updatedTask, userId);
+    }
 
     return updatedTask;
   }
@@ -252,6 +271,12 @@ export class TasksService {
         from: task.status,
         to: updatedTask.status,
       });
+    }
+    if (
+      task.status !== TaskStatus.DONE &&
+      updatedTask.status === TaskStatus.DONE
+    ) {
+      await this.notifyUnblockedDependents(updatedTask, userId);
     }
 
     return updatedTask;
@@ -488,6 +513,87 @@ export class TasksService {
       project.discordWebhookUrl,
       embed,
     );
+  }
+
+  private async notifyTaskAssigned(
+    task: { title: string; projectId: string },
+    assigneeId: string,
+  ): Promise<void> {
+    try {
+      await this.notificationsService.createNotification({
+        userId: assigneeId,
+        type: NotificationType.TASK_ASSIGNED,
+        title: 'Priradená úloha',
+        message: `Bola vám priradená úloha „${task.title}“.`,
+        link: `/projects/${task.projectId}`,
+      });
+    } catch (error) {
+      this.logger.error(
+        'Nepodarilo sa vytvoriť notifikáciu pri priradení úlohy.',
+        error as Error,
+      );
+    }
+  }
+
+  private async notifyUnblockedDependents(
+    completedTask: {
+      title: string;
+      projectId: string;
+      dependents: Array<{ taskId: string }>;
+    },
+    actorId: string,
+  ): Promise<void> {
+    const dependentIds = completedTask.dependents.map((item) => item.taskId);
+    if (dependentIds.length === 0) {
+      return;
+    }
+
+    try {
+      const dependentTasks = await this.prisma.task.findMany({
+        where: {
+          id: { in: dependentIds },
+          projectId: completedTask.projectId,
+          status: { not: TaskStatus.DONE },
+          assigneeId: { not: null },
+        },
+        select: {
+          id: true,
+          title: true,
+          assigneeId: true,
+          dependencies: {
+            select: {
+              dependsOn: {
+                select: { status: true },
+              },
+            },
+          },
+        },
+      });
+
+      const notifications = dependentTasks
+        .filter(
+          (depTask) =>
+            depTask.assigneeId !== null &&
+            depTask.assigneeId !== actorId &&
+            depTask.dependencies.every(
+              (dependency) => dependency.dependsOn.status === TaskStatus.DONE,
+            ),
+        )
+        .map((depTask) => ({
+          userId: depTask.assigneeId as string,
+          type: NotificationType.TASK_UNBLOCKED,
+          title: 'Úloha bola odblokovaná',
+          message: `Úloha „${depTask.title}“ je odblokovaná po dokončení úlohy „${completedTask.title}“.`,
+          link: `/projects/${completedTask.projectId}`,
+        }));
+
+      await this.notificationsService.createManyNotifications(notifications);
+    } catch (error) {
+      this.logger.error(
+        'Nepodarilo sa vytvoriť notifikácie pre odblokované úlohy.',
+        error as Error,
+      );
+    }
   }
 
   private async ensureProjectMember(

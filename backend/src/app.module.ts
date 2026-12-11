@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { EventsModule } from './events/events.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { TeamsModule } from './teams/teams.module';
 import { InvitationsModule } from './invitations/invitations.module';
 import { TasksModule } from './tasks/tasks.module';
@@ -21,6 +22,7 @@ import { ProjectsModule } from './projects/projects.module';
     ProjectsModule,
     TasksModule,
     EventsModule,
+    NotificationsModule,
     ThrottlerModule.forRoot({
       errorMessage: 'Príliš veľa požiadaviek. Skúste to znova o chvíľu.',
       throttlers: [{ ttl: 60_000, limit: 100 }],
