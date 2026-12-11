@@ -40,7 +40,7 @@ export function RealtimeProvider({
     let connection: ProjectSocketConnection | null = null
     const listeners = listenersRef.current
 
-    if (!activeProjectId) {
+    if (!authenticated) {
       listeners.clear()
       return
     }
@@ -71,6 +71,11 @@ export function RealtimeProvider({
           listener({ type: 'deleted', taskId: event.taskId }),
         )
       },
+      onNotification: (notification) => {
+        listeners.forEach((listener) =>
+          listener({ type: 'notification', notification }),
+        )
+      },
       onReconnected: () => {
         listeners.forEach((listener) => listener({ type: 'resync' }))
       },
@@ -78,9 +83,8 @@ export function RealtimeProvider({
 
     return () => {
       connection?.disconnect()
-      listeners.clear()
     }
-  }, [activeProjectId])
+  }, [activeProjectId, authenticated])
 
   const subscribe = useCallback((listener: RealtimeListener) => {
     listenersRef.current.add(listener)

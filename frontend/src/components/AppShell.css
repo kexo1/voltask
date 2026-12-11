@@ -121,6 +121,179 @@ html body .auth-page .auth-form__field input:focus {
   width: 100%;
 }
 
+.notification-center {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.notification-center__trigger {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: var(--color-text-heading);
+  cursor: pointer;
+}
+
+.notification-center__trigger:hover,
+.notification-center__trigger[aria-expanded='true'] {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-bg);
+}
+
+.notification-center__trigger:focus-visible,
+.notification-center__item:focus-visible,
+.notification-center__mark-all:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 3px;
+}
+
+.notification-center__bell {
+  width: 22px;
+  height: 22px;
+}
+
+.notification-center__badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  place-items: center;
+  border: 2px solid var(--color-bg);
+  border-radius: 999px;
+  background: var(--color-error);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notification-center__panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 12px);
+  right: 0;
+  display: grid;
+  gap: var(--space-2);
+  width: min(390px, calc(100vw - 32px));
+  max-height: min(70vh, 560px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-card);
+}
+
+.notification-center__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.notification-center__heading h2 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: 17px;
+}
+
+.notification-center__mark-all {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand-blue-dark);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  cursor: pointer;
+}
+
+.notification-center__mark-all:disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.notification-center__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-center__item {
+  display: grid;
+  width: 100%;
+  gap: 5px;
+  padding: 11px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notification-center__item:hover {
+  border-color: var(--color-border-soft);
+  background: var(--color-code-bg);
+}
+
+.notification-center__item.is-unread {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-bg);
+}
+
+.notification-center__item-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-text-heading);
+  font-weight: 700;
+}
+
+.notification-center__unread-label {
+  flex: 0 0 auto;
+  color: var(--brand-blue-dark);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.notification-center__message {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.notification-center__date {
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.notification-center__empty {
+  margin: 4px 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.notification-center__error {
+  margin: 0;
+  color: var(--color-error-text);
+  font-size: 13px;
+}
+
 .app-nav__link {
   padding: 10px 0;
   color: var(--color-text);
@@ -1062,6 +1235,12 @@ html body .auth-page .auth-form__field input:focus {
 
   .app-nav__realtime {
     flex-basis: 32px;
+  }
+
+  .notification-center__panel {
+    position: fixed;
+    top: 72px;
+    right: 12px;
   }
 
   .app-shell__main {

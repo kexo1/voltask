@@ -28,6 +28,7 @@ export function RealtimeNotifications() {
     if (!activeProjectId) return
 
     const unsubscribe = subscribe((event) => {
+      if (event.type === 'notification') return
       const message = eventMessage(event)
       if (!message) return
       setNotification({

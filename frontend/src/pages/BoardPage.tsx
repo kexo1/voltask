@@ -182,6 +182,8 @@ export default function BoardPage({ project, userId }: Props) {
   useEffect(
     () =>
       subscribe((event) => {
+        if (event.type === 'notification') return
+
         if (event.type === 'resync') {
           setReloadKey((key) => key + 1)
           return

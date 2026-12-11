@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client'
+import type { RealtimeNotification } from './RealtimeContext'
 
 // Stavy spojenia a udalosti, ktore moze odoberat board alebo UI upozorneni.
 export type ProjectConnectionStatus =
@@ -12,6 +13,7 @@ export type ProjectSocketHandlers = {
   onTaskCreated?: (task: unknown) => void
   onTaskUpdated?: (task: unknown) => void
   onTaskDeleted?: (event: { projectId: string; taskId: string }) => void
+  onNotification?: (notification: RealtimeNotification) => void
   onReconnected?: () => void
 }
 
@@ -27,6 +29,23 @@ const MAX_RECONNECT_DELAY_MS = 30_000
 // Overi zakladny tvar dat prijatych zo servera.
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function isRealtimeNotification(value: unknown): value is RealtimeNotification {
+  if (!isRecord(value)) return false
+
+  return (
+    typeof value.id === 'string' &&
+    typeof value.userId === 'string' &&
+    (value.type === 'TEAM_INVITATION' ||
+      value.type === 'TASK_ASSIGNED' ||
+      value.type === 'TASK_UNBLOCKED') &&
+    typeof value.title === 'string' &&
+    typeof value.message === 'string' &&
+    (typeof value.link === 'string' || value.link === null) &&
+    (typeof value.readAt === 'string' || value.readAt === null) &&
+    typeof value.createdAt === 'string'
+  )
 }
 
 // Rozpozna chybu autentifikacie, pri ktorej treba obnovit cookie session.
@@ -50,10 +69,10 @@ async function refreshSession(): Promise<void> {
 
 // Vytvori spojenie s projektovou room a poskytne ho odberatelom udalosti.
 export function connectProjectSocket(
-  projectId: string,
+  projectId: string | null,
   handlers: ProjectSocketHandlers,
 ): ProjectSocketConnection {
-  if (!projectId.trim()) {
+  if (projectId !== null && !projectId.trim()) {
     throw new Error('Na pripojenie je potrebné ID projektu.')
   }
 
@@ -151,6 +170,15 @@ export function connectProjectSocket(
     clearJoinTimer()
     reconnectDelay = INITIAL_RECONNECT_DELAY_MS
 
+    if (!projectId) {
+      const isReconnection = hasJoined
+      hasJoined = true
+      refreshAttempted = false
+      setStatus('connected')
+      if (isReconnection) handlers.onReconnected?.()
+      return
+    }
+
     joinTimer = setTimeout(stopWithError, JOIN_TIMEOUT_MS)
     socket.emit('joinProject', projectId, (acknowledgement: unknown) => {
       clearJoinTimer()
@@ -212,6 +240,7 @@ export function connectProjectSocket(
 
   // Mazaciu udalost filtruje podla projektu a odovzda potrebne ID.
   socket.on('task:deleted', (event: unknown) => {
+    if (!projectId) return
     if (
       isRecord(event) &&
       event.projectId === projectId &&
@@ -221,6 +250,12 @@ export function connectProjectSocket(
         projectId,
         taskId: event.taskId,
       })
+    }
+  })
+
+  socket.on('notification:new', (notification: unknown) => {
+    if (isRealtimeNotification(notification)) {
+      handlers.onNotification?.(notification)
     }
   })
 
