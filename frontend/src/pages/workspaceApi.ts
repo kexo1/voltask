@@ -3,12 +3,16 @@ import { getAuthError } from './authApi'
 
 export type Team = { id: string; name: string }
 export type WorkspaceUser = { id: string; displayName: string }
-export type TeamRole = 'OWNER' | 'MEMBER'
+export type TeamRole = 'OWNER' | 'ADMIN' | 'MEMBER'
+
+export function canManageTeam(role: TeamRole) {
+  return role === 'OWNER' || role === 'ADMIN'
+}
 export type TeamDetail = Team & {
-  members: { role: TeamRole; user: WorkspaceUser }[]
+  members: { role: TeamRole; avatarColor: string | null; user: WorkspaceUser }[]
   projects: { id: string }[]
 }
-export type TeamInvitation = {
+type TeamInvitation = {
   id: string
   teamId: string
   invitedUserId: string
@@ -68,6 +72,13 @@ export function updateTeam(id: string, name: string) {
   })
 }
 
+export function updateMyTeamAvatarColor(teamId: string, avatarColor: string | null) {
+  return requestWorkspace<{ avatarColor: string | null }>(
+    `/teams/${encodeURIComponent(teamId)}/members/me/avatar-color`,
+    { method: 'PATCH', body: JSON.stringify({ avatarColor }) },
+  )
+}
+
 export function updateTeamMemberRole(teamId: string, userId: string, role: TeamRole) {
   return requestWorkspace<{ role: TeamRole }>(
     `/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}/role`,
@@ -76,6 +87,12 @@ export function updateTeamMemberRole(teamId: string, userId: string, role: TeamR
       body: JSON.stringify({ role }),
     },
   )
+}
+
+export function leaveTeam(teamId: string) {
+  return requestWorkspace<{ success: true }>(`/teams/${encodeURIComponent(teamId)}/members/me`, {
+    method: 'DELETE',
+  })
 }
 
 export function removeTeamMember(teamId: string, userId: string) {
@@ -130,11 +147,11 @@ export function getProjects() {
   return requestWorkspace<Project[]>('/projects')
 }
 
-export async function getOwnedTeams(userId: string) {
+export async function getManagedTeams(userId: string) {
   const teams = await getTeams()
   const details = await Promise.all(teams.map(({ id }) => getTeam(id)))
   return details.filter((team) =>
-    team.members.some(({ role, user }) => role === 'OWNER' && user.id === userId),
+    team.members.some(({ role, user }) => canManageTeam(role) && user.id === userId),
   )
 }
 
@@ -161,6 +178,11 @@ export function testProjectWebhook(id: string) {
   )
 }
 
-export function projectBoardPath(id: string) {
-  return `/projects/${encodeURIComponent(id)}/board`
+export function teamProjectsPath(teamId: string) {
+  return `/projects?team=${encodeURIComponent(teamId)}`
+}
+
+export function projectBoardPath(id: string, teamId?: string) {
+  const path = `/projects/${encodeURIComponent(id)}/board`
+  return teamId ? `${path}?team=${encodeURIComponent(teamId)}` : path
 }

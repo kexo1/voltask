@@ -20,6 +20,8 @@ import {
 import {
   deleteProject,
   getTeam,
+  teamProjectsPath,
+  canManageTeam,
   testProjectWebhook,
   updateProjectWebhook,
   WorkspaceRequestError,
@@ -44,7 +46,7 @@ import { COLUMNS, type Task, type TaskStatus } from '../features/kanban/types/ta
 import TaskDetailPanel from '../features/kanban/components/TaskDetailPanel'
 import { useRealtime } from '../features/realtime/useRealtime'
 
-type Props = { project: Project; userId: string }
+type Props = { project: Project; userId: string; teamContext?: string }
 
 function isTaskStatus(value: unknown): value is TaskStatus {
   return value === 'TODO' || value === 'IN_PROGRESS' || value === 'DONE'
@@ -99,7 +101,7 @@ function isValidDiscordWebhookUrl(value: string) {
     pathSegments[1] === 'api' &&
     pathSegments[2] === 'webhooks' &&
     /^[0-9]+$/.test(pathSegments[3]) &&
-    pathSegments[4].length > 0
+    /^[A-Za-z0-9_-]+$/.test(pathSegments[4])
   )
 }
 
@@ -120,7 +122,7 @@ function getDiscordRequestError(error: unknown, action: 'save' | 'delete' | 'tes
   return 'Testovaciu správu sa nepodarilo odoslať. Skúste to znova.'
 }
 
-export default function BoardPage({ project, userId }: Props) {
+export default function BoardPage({ project, userId, teamContext }: Props) {
   const projectId = project.id
   const navigate = useNavigate()
   const { subscribe } = useRealtime()
@@ -182,8 +184,9 @@ export default function BoardPage({ project, userId }: Props) {
   useEffect(
     () =>
       subscribe((event) => {
+        if (event.type === 'notification') return
+
         if (event.type === 'resync') {
-          setLoadState('loading')
           setReloadKey((key) => key + 1)
           return
         }
@@ -209,7 +212,6 @@ export default function BoardPage({ project, userId }: Props) {
         }
 
         if (!isProjectTask(event.task) || event.task.projectId !== projectId) {
-          setLoadState('loading')
           setReloadKey((key) => key + 1)
           return
         }
@@ -264,7 +266,7 @@ export default function BoardPage({ project, userId }: Props) {
   const canDeleteProject = project.team
     ? teamState.status === 'ready' &&
       teamState.data?.members.some(
-        ({ role, user }) => role === 'OWNER' && user.id === userId,
+        ({ role, user }) => canManageTeam(role) && user.id === userId,
       )
     : project.ownerId === userId
 
@@ -487,9 +489,7 @@ export default function BoardPage({ project, userId }: Props) {
     setDeleteProjectError('')
     try {
       await deleteProject(projectId)
-      const returnPath = project.team
-        ? `/projects?team=${encodeURIComponent(project.team.id)}`
-        : '/projects'
+      const returnPath = teamContext ? teamProjectsPath(teamContext) : '/projects'
       navigate(returnPath, { replace: true })
     } catch (deleteError: unknown) {
       setDeleteProjectError(
@@ -601,7 +601,7 @@ export default function BoardPage({ project, userId }: Props) {
       <header className="board__header">
         <div className="board__toolbar">
           <div className="board__navigation">
-            <ProjectsBackLink />
+            <ProjectsBackLink teamId={teamContext} />
             <ProjectMembers
               project={project}
               userId={userId}
@@ -610,16 +610,14 @@ export default function BoardPage({ project, userId }: Props) {
             />
           </div>
           {canDeleteProject && (
-            <button
-              className="app-button app-button--secondary"
-              type="button"
-              onClick={openDiscordSettings}
-            >
-              Discord integrácia
-            </button>
-          )}
-          {canDeleteProject && (
             <OverflowMenu label="Ďalšie možnosti projektu">
+              <button
+                className="app-overflow-menu__item"
+                type="button"
+                onClick={openDiscordSettings}
+              >
+                Discord integrácia
+              </button>
               <button
                 className="app-overflow-menu__item app-overflow-menu__item--danger app-overflow-menu__item--delete-project"
                 type="button"

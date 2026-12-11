@@ -1,4 +1,6 @@
 import { io } from 'socket.io-client'
+import { refreshAuthSession } from '../../shared/api/apiFetch'
+import type { RealtimeNotification } from './RealtimeContext'
 
 // Stavy spojenia a udalosti, ktore moze odoberat board alebo UI upozorneni.
 export type ProjectConnectionStatus =
@@ -7,11 +9,12 @@ export type ProjectConnectionStatus =
   | 'disconnected'
   | 'error'
 
-export type ProjectSocketHandlers = {
+type ProjectSocketHandlers = {
   onStatusChange?: (status: ProjectConnectionStatus) => void
   onTaskCreated?: (task: unknown) => void
   onTaskUpdated?: (task: unknown) => void
   onTaskDeleted?: (event: { projectId: string; taskId: string }) => void
+  onNotification?: (notification: RealtimeNotification) => void
   onReconnected?: () => void
 }
 
@@ -29,6 +32,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+function isRealtimeNotification(value: unknown): value is RealtimeNotification {
+  if (!isRecord(value)) return false
+
+  return (
+    typeof value.id === 'string' &&
+    typeof value.userId === 'string' &&
+    (value.type === 'TEAM_INVITATION' ||
+      value.type === 'TASK_ASSIGNED' ||
+      value.type === 'TASK_UNBLOCKED') &&
+    typeof value.title === 'string' &&
+    typeof value.message === 'string' &&
+    (typeof value.link === 'string' || value.link === null) &&
+    (typeof value.readAt === 'string' || value.readAt === null) &&
+    typeof value.createdAt === 'string'
+  )
+}
+
 // Rozpozna chybu autentifikacie, pri ktorej treba obnovit cookie session.
 function isAuthenticationError(error: Error): boolean {
   return /authentication is required|vyžaduje sa prihlásenie|unauthorized|\b401\b/i.test(
@@ -36,24 +56,12 @@ function isAuthenticationError(error: Error): boolean {
   )
 }
 
-// Obnovi session cez cookie; token sa necita ani neposiela z JavaScriptu.
-async function refreshSession(): Promise<void> {
-  const response = await fetch('/api/auth/refresh', {
-    method: 'POST',
-    credentials: 'include',
-  })
-
-  if (!response.ok) {
-    throw new Error('Obnovenie prihlásenia zlyhalo.')
-  }
-}
-
 // Vytvori spojenie s projektovou room a poskytne ho odberatelom udalosti.
 export function connectProjectSocket(
-  projectId: string,
+  projectId: string | null,
   handlers: ProjectSocketHandlers,
 ): ProjectSocketConnection {
-  if (!projectId.trim()) {
+  if (projectId !== null && !projectId.trim()) {
     throw new Error('Na pripojenie je potrebné ID projektu.')
   }
 
@@ -132,7 +140,11 @@ export function connectProjectSocket(
     refreshing = true
     refreshAttempted = true
     try {
-      await refreshSession()
+      const refreshed = await refreshAuthSession()
+      if (!refreshed) {
+        stopWithError()
+        return
+      }
       if (!disposed) {
         reconnectDelay = INITIAL_RECONNECT_DELAY_MS
         setStatus('connecting')
@@ -150,6 +162,15 @@ export function connectProjectSocket(
     clearReconnectTimer()
     clearJoinTimer()
     reconnectDelay = INITIAL_RECONNECT_DELAY_MS
+
+    if (!projectId) {
+      const isReconnection = hasJoined
+      hasJoined = true
+      refreshAttempted = false
+      setStatus('connected')
+      if (isReconnection) handlers.onReconnected?.()
+      return
+    }
 
     joinTimer = setTimeout(stopWithError, JOIN_TIMEOUT_MS)
     socket.emit('joinProject', projectId, (acknowledgement: unknown) => {
@@ -212,6 +233,7 @@ export function connectProjectSocket(
 
   // Mazaciu udalost filtruje podla projektu a odovzda potrebne ID.
   socket.on('task:deleted', (event: unknown) => {
+    if (!projectId) return
     if (
       isRecord(event) &&
       event.projectId === projectId &&
@@ -221,6 +243,12 @@ export function connectProjectSocket(
         projectId,
         taskId: event.taskId,
       })
+    }
+  })
+
+  socket.on('notification:new', (notification: unknown) => {
+    if (isRealtimeNotification(notification)) {
+      handlers.onNotification?.(notification)
     }
   })
 

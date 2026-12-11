@@ -1,5 +1,8 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import trashIcon from '../assets/icons/trash.svg'
+import AppIcon from '../components/AppIcon'
 import Modal from '../components/Modal'
+import TeamAvatar from '../components/TeamAvatar'
 import WorkspaceLoad from '../components/WorkspaceLoad'
 import { useWorkspaceData } from './useWorkspaceData'
 import {
@@ -12,6 +15,12 @@ import {
   type TeamDetail,
   type TeamRole,
 } from './workspaceApi'
+
+const roleLabels: Record<TeamRole, string> = {
+  OWNER: 'Vlastník',
+  ADMIN: 'Správca',
+  MEMBER: 'Člen',
+}
 
 export default function TeamManagementModal({
   team,
@@ -33,7 +42,6 @@ export default function TeamManagementModal({
   const loadInvitations = useCallback(() => getTeamInvitations(team.id), [team.id])
   const { state: invitationsState, reload: reloadInvitations } =
     useWorkspaceData(loadInvitations)
-  const ownerCount = managedTeam.members.filter(({ role }) => role === 'OWNER').length
   const busy = busyAction !== null
 
   function applyTeam(updated: TeamDetail) {
@@ -59,17 +67,20 @@ export default function TeamManagementModal({
     }
   }
 
-  async function changeRole(memberId: string, role: TeamRole) {
-    if (busy) return
+  async function changeRole(memberId: string, displayName: string, role: TeamRole) {
+    if (
+      busy ||
+      !window.confirm(`Zmeniť rolu pre používateľa „${displayName}“ na „${roleLabels[role]}“?`)
+    ) return
     setBusyAction(`role:${memberId}`)
     setError('')
     setSuccess('')
     try {
-      await updateTeamMemberRole(managedTeam.id, memberId, role)
+      const updated = await updateTeamMemberRole(managedTeam.id, memberId, role)
       applyTeam({
         ...managedTeam,
         members: managedTeam.members.map((member) =>
-          member.user.id === memberId ? { ...member, role } : member,
+          member.user.id === memberId ? { ...member, role: updated.role } : member,
         ),
       })
       setSuccess('Rola člena bola upravená.')
@@ -169,43 +180,52 @@ export default function TeamManagementModal({
         <ul className="team-management__members">
           {managedTeam.members.map((member) => {
             const isCurrentUser = member.user.id === userId
-            const isLastOwner = member.role === 'OWNER' && ownerCount === 1
+            const isOwner = member.role === 'OWNER'
             return (
               <li className="team-management__member" key={member.user.id}>
-                <span className="team-management__member-name">
-                  {member.user.displayName}
-                  {isCurrentUser && <small>Vy</small>}
-                </span>
-                <label className="team-management__role">
-                  <select
-                    aria-label={`Rola používateľa ${member.user.displayName}`}
-                    value={member.role}
-                    disabled={busy || isLastOwner}
-                    onChange={(event) =>
-                      void changeRole(
-                        member.user.id,
-                        event.target.value === 'OWNER' ? 'OWNER' : 'MEMBER',
-                      )
-                    }
-                  >
-                    <option value="OWNER">Vlastník</option>
-                    <option value="MEMBER">Člen</option>
-                  </select>
-                </label>
+                <div className="team-management__member-identity">
+                  <TeamAvatar name={member.user.displayName} color={member.avatarColor} />
+                  <span className="team-management__member-name">
+                    {member.user.displayName}
+                    {isCurrentUser && <small>Vy</small>}
+                  </span>
+                </div>
+                {isOwner || isCurrentUser ? (
+                  <span>{roleLabels[member.role]}</span>
+                ) : (
+                  <div className="team-management__role">
+                    <select
+                      aria-label={`Rola používateľa ${member.user.displayName}`}
+                      value={member.role}
+                      disabled={busy}
+                      onChange={(event) =>
+                        void changeRole(
+                          member.user.id,
+                          member.user.displayName,
+                          event.target.value === 'ADMIN' ? 'ADMIN' : 'MEMBER',
+                        )
+                      }
+                    >
+                      <option value="ADMIN">Správca</option>
+                      <option value="MEMBER">Člen</option>
+                    </select>
+                  </div>
+                )}
                 <button
-                  className="app-button app-button--danger"
+                  className="app-button app-button--icon app-button--remove-member"
                   type="button"
-                  disabled={busy || isCurrentUser || isLastOwner}
+                  disabled={busy || isCurrentUser || isOwner}
                   title={
                     isCurrentUser
                       ? 'Nemôžete sa odstrániť sami.'
-                      : isLastOwner
-                        ? 'Tím musí mať aspoň jedného vlastníka.'
-                        : undefined
+                      : isOwner
+                        ? 'Vlastníka tímu nie je možné odstrániť.'
+                        : 'Odobrať člena'
                   }
+                  aria-label={`Odobrať člena ${member.user.displayName}`}
                   onClick={() => void deleteMember(member.user.id, member.user.displayName)}
                 >
-                  Odstrániť
+                  <AppIcon src={trashIcon} />
                 </button>
               </li>
             )
@@ -247,9 +267,12 @@ export default function TeamManagementModal({
             <ul className="team-invitations__list">
               {invitationsState.data.map((invitation) => (
                 <li className="team-invitations__item" key={invitation.id}>
-                  <span>
-                    {invitation.invitedUser.displayName} ({invitation.invitedUser.email})
-                  </span>
+                  <div className="team-management__member-identity">
+                    <TeamAvatar name={invitation.invitedUser.displayName} />
+                    <span>
+                      {invitation.invitedUser.displayName} ({invitation.invitedUser.email})
+                    </span>
+                  </div>
                   <button
                     className="app-button app-button--secondary"
                     type="button"

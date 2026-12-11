@@ -431,7 +431,9 @@
                                 výsledky</td>
                             <td>6. 11. 2026</td>
                         </tr>
-                        <th scope="row" colspan="4">8. november 2026</th>
+                        <tr class="day-heading">
+                            <th scope="row" colspan="4">8. november 2026</th>
+                        </tr>
                         <tr>
                             <td>Michal Trebichalský</td>
                             <td>
@@ -610,6 +612,7 @@
                             </td>
                             <td>Backendový projektový modul implementovaný, existujúce dáta bezpečne migrované a API otestované. Live Socket.IO test a úprava frontendu na používanie <code>projectId</code> zostávajú nedokončené.</td>
                             <td>20. 11. 2026</td>
+                        </tr>
                         <tr class="day-heading">
                             <th scope="row" colspan="4">21. november 2026</th>
                         </tr>
@@ -921,48 +924,96 @@
                             <th scope="rowgroup" colspan="4"><span class="week-heading-content"><span>8.
                                         týždeň</span><span class="week-date">7. 12. – 13. 12. 2026</span></span></th>
                         </tr>
-                        <tr>
-                            <td>Tím</td>
-                            <td>Notifikačné centrum a blokovanie závislostí na backende.</td>
-                            <td>Používateľ dostáva notifikácie v aplikácii v reálnom čase (pozvánka, priradenie úlohy, odblokovanie) a backend nedovolí presunúť blokovanú úlohu.</td>
-                            <td>Do 13. 12. 2026</td>
-                        </tr>
-                    </tbody>
-                    <tbody>
-                        <tr class="week-heading">
-                            <th scope="rowgroup" colspan="4"><span class="week-heading-content"><span>9.
-                                        týždeň</span><span class="week-date">14. 12. – 20. 12. 2026</span></span></th>
+                        <tr class="day-heading">
+                            <th scope="row" colspan="4">11. december 2026</th>
                         </tr>
                         <tr>
-                            <td>Tím</td>
-                            <td>Integračné testovanie a oprava chýb.</td>
-                            <td>Otestované hlavné scenáre a opravené nájdené chyby.</td>
-                            <td>Do 20. 12. 2026</td>
-                        </tr>
-                    </tbody>
-                    <tbody>
-                        <tr class="week-heading">
-                            <th scope="rowgroup" colspan="4"><span class="week-heading-content"><span>10.
-                                        týždeň</span><span class="week-date">21. 12. – 27. 12. 2026</span></span></th>
-                        </tr>
-                        <tr>
-                            <td>Tím</td>
-                            <td>Overenie nasadenia a doplnenie dokumentácie.</td>
-                            <td>Projekt sa spustí cez Docker Compose podľa návodu.</td>
-                            <td>Do 27. 12. 2026</td>
-                        </tr>
-                    </tbody>
-                    <tbody>
-                        <tr class="week-heading">
-                            <th scope="rowgroup" colspan="4"><span class="week-heading-content"><span>11.
-                                        týždeň</span><span class="week-date">28. 12. 2026 – 3. 1. 2027</span></span>
-                            </th>
+                            <td>Martin Polanský (vedúci tímu)</td>
+                            <td>
+                                <p>Perzistentný notifikačný systém a WebSocket notifikácie na backende.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Pridal Prisma model <code>Notification</code> s typom <code>NotificationType</code> a migráciu.</li>
+                                        <li>Oddelil <code>DiscordModule</code>, aby graf závislostí modulov nemal cyklus.</li>
+                                        <li>Vytvoril <code>NotificationsController</code> a <code>NotificationsService</code> s endpointmi <code>GET /notifications</code>, <code>PATCH /notifications/:id/read</code> a <code>PATCH /notifications/read-all</code>.</li>
+                                        <li>Napojil automatické notifikácie pri pozvánke do tímu, priradení úlohy a odblokovaní závislej úlohy a ich posielanie cez WebSocket.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Notifikácie sa ukladajú v databáze, dajú sa označiť ako prečítané jednotlivo aj hromadne a prichádzajú v reálnom čase.</td>
+                            <td>11. 12. 2026</td>
                         </tr>
                         <tr>
-                            <td>Tím</td>
-                            <td>Finálne úpravy a príprava prezentácie projektu.</td>
-                            <td>Dokončená kontrola projektu a pripravená prezentácia.</td>
-                            <td>Do 3. 1. 2027</td>
+                            <td>Peter Lužák</td>
+                            <td>
+                                <p>Správa tímov, členov a pozvánok s rolami.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Upravil správu tímov, členov a pozvánok.</li>
+                                        <li>Pridal avatary s možnosťou nastaviť vlastné farby.</li>
+                                        <li>Zaviedol roly vlastník, správca a člen vrátane oprávnení.</li>
+                                        <li>Doplnil možnosť opustiť tím s automatickým odobratím prístupov.</li>
+                                        <li>Zjednodušil navigáciu a rozdelil osobné a tímové projekty.</li>
+                                        <li>Upravil Discord integráciu a webhook, vylepšil používateľské rozhranie a vizuálne indikátory; lint a build prešli.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Tímy majú roly vlastník, správca a člen s oprávneniami a člen môže tím opustiť.</td>
+                            <td>11. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Matúš Tóth</td>
+                            <td>
+                                <p>Blokovanie presunu úlohy s nedokončenými závislosťami na backende.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/zavislosti-blokovanie-backend</code>.</li>
+                                        <li>V <code>tasks.service.ts</code> pridal spoločnú kontrolu závislostí pre <code>update</code> aj <code>updateStatus</code>: do <code>IN_PROGRESS</code> ani <code>DONE</code> sa úloha nepresunie, kým všetky jej závislosti nie sú <code>DONE</code>.</li>
+                                        <li>Pri blokovaní vracia 409 so zoznamom blokujúcich úloh (ID, názov, stav); pri nezmenenom stave a inom cieľovom stave sa kontrola preskočí.</li>
+                                        <li><code>updateStatus</code> kontroluje a mení stav v transakcii so zámkom projektu, zhodne s <code>update</code>.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Backend nedovolí presunúť blokovanú úlohu a vráti zoznam úloh, ktoré presun blokujú.</td>
+                            <td>11. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Michal Trebichalský</td>
+                            <td>
+                                <p>Notifikačné centrum vo frontende.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/notifikacie-frontend</code>.</li>
+                                        <li>Pridal zvonček s počtom neprečítaných notifikácií a rozbaľovacím zoznamom.</li>
+                                        <li>Kliknutím sa notifikácia označí ako prečítaná a presmeruje na tím alebo projekt; doplnil hromadné označenie.</li>
+                                        <li>Event <code>notification:new</code> prijíma v reálnom čase cez <code>RealtimeProvider</code>, aj mimo projektovej nástenky.</li>
+                                        <li>Lint, build a manuálne end-to-end scenáre prešli, overil počítadlo aj presmerovanie.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Notifikačné centrum funguje v reálnom čase; zmeny treba commitnúť a pushnúť.</td>
+                            <td>11. 12. 2026</td>
+                        </tr>
+                        <tr>
+                            <td>Juraj Vozárik</td>
+                            <td>
+                                <p>E2E testy tímových endpointov a API dokumentácia.</p>
+                                <details class="task-details">
+                                    <summary>Podrobný postup</summary>
+                                    <ol class="task-steps">
+                                        <li>Vytvoril vetvu <code>feature/teams-e2e-api-docs</code>.</li>
+                                        <li>Doplnil E2E testy tímových endpointov vrátane oprávnení a chybových stavov.</li>
+                                        <li>Aktualizoval dokumentáciu endpointov v <code>API.md</code>.</li>
+                                        <li>Testovacie prostredie načítava databázové nastavenia z <code>.env</code>; backend lint a build prešli.</li>
+                                    </ol>
+                                </details>
+                            </td>
+                            <td>Tímové E2E testy prešli 8/8 a API dokumentácia je aktuálna; zmeny treba commitnúť a pushnúť.</td>
+                            <td>11. 12. 2026</td>
                         </tr>
                     </tbody>
                 </table>

@@ -38,9 +38,6 @@
 
   /* Prihlasovacia stranka (drzi sa separátne kvôli presnej farbe) */
   --color-auth-heading: #09285c;
-  --color-auth-toggle: #35527c;
-  --color-auth-toggle-bg: #e7f0ff;
-  --color-auth-toggle-hover: #1456c0;
 
   /* Brandová modrá (navigácia a akčné tlačidlá) */
   --brand-blue: #2563eb;
@@ -59,17 +56,14 @@
   --radius-md: 12px;
   --radius-lg: 16px;
 
-  --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
-  --space-6: 32px;
 
   /* Písma */
   --font-sans: system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --font-heading: var(--font-sans);
-  --font-mono: ui-monospace, Consolas, monospace;
 
   /* Základné vykresľovanie textu */
   font: 16px/1.5 var(--font-sans);
@@ -136,16 +130,4 @@ h2 {
 /* Odsek bez predvolených okrajov. */
 p {
   margin: 0;
-}
-
-/* Inline kód a jeho pozadie. */
-code {
-  font-family: var(--font-mono);
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--color-code-bg);
-  color: var(--color-text-heading);
-  border-radius: 4px;
-  display: inline-flex;
 }

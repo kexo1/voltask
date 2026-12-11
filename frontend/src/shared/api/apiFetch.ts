@@ -7,7 +7,7 @@ const AUTH_REFRESH_SKIP_PATHS = new Set([
 
 let pendingRefresh: Promise<boolean> | null = null
 
-async function refreshAuthSession(): Promise<boolean> {
+export async function refreshAuthSession(): Promise<boolean> {
   if (!pendingRefresh) {
     pendingRefresh = fetch('/api/auth/refresh', {
       method: 'POST',

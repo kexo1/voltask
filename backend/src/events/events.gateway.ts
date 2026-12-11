@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import {
   ConnectedSocket,
   MessageBody,
+  OnGatewayConnection,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -11,7 +12,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { PrismaService } from '../database/prisma.service';
 import { ACCESS_COOKIE, readCookie } from '../auth/auth-cookies';
-import { ProjectsService } from '../projects/projects.service';
+import { accessibleProjectsWhere } from '../projects/project-access';
 
 @Injectable()
 @WebSocketGateway({
@@ -20,14 +21,13 @@ import { ProjectsService } from '../projects/projects.service';
     credentials: true,
   },
 })
-export class EventsGateway {
+export class EventsGateway implements OnGatewayConnection {
   @WebSocketServer()
   server!: Server;
 
   constructor(
     private readonly jwtService: JwtService,
     private readonly prisma: PrismaService,
-    private readonly projectsService: ProjectsService,
   ) {}
 
   afterInit(server: Server) {
@@ -105,30 +105,11 @@ export class EventsGateway {
     });
   }
 
-  @SubscribeMessage('joinTeam')
-  async handleJoinTeam(
-    @MessageBody() teamId: unknown,
-    @ConnectedSocket() client: Socket,
-  ) {
-    if (typeof teamId !== 'string' || teamId.length === 0) {
-      throw new WsException('Vyžaduje sa platné ID tímu.');
-    }
-
+  async handleConnection(client: Socket) {
     const userId = client.data.userId;
-    if (typeof userId !== 'string') {
-      throw new WsException('Vyžaduje sa prihlásenie');
+    if (typeof userId === 'string') {
+      await client.join(`user:${userId}`);
     }
-
-    const membership = await this.prisma.teamMember.findUnique({
-      where: { teamId_userId: { teamId, userId } },
-      select: { teamId: true },
-    });
-    if (!membership) {
-      throw new WsException('Tím sa nenašiel.');
-    }
-
-    await client.join(`team:${teamId}`);
-    return { joined: teamId };
   }
 
   @SubscribeMessage('joinProject')
@@ -144,7 +125,12 @@ export class EventsGateway {
     if (typeof userId !== 'string') {
       throw new WsException('Vyžaduje sa prihlásenie');
     }
-    if (!(await this.projectsService.canAccess(projectId, userId))) {
+
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, ...accessibleProjectsWhere(userId) },
+      select: { id: true },
+    });
+    if (!project) {
       throw new WsException('Projekt sa nenašiel.');
     }
 
@@ -152,11 +138,20 @@ export class EventsGateway {
     return { joined: projectId };
   }
 
-  emitToTeam(teamId: string, event: string, payload: unknown) {
-    this.server.to(`team:${teamId}`).emit(event, payload);
+  removeProjectAccess(userId: string, projectIds: string[]) {
+    if (projectIds.length === 0) {
+      return;
+    }
+    this.server
+      ?.in(`user:${userId}`)
+      .socketsLeave(projectIds.map((id) => `project:${id}`));
   }
 
   emitToProject(projectId: string, event: string, payload: unknown) {
-    this.server.to(`project:${projectId}`).emit(event, payload);
+    this.server?.to(`project:${projectId}`).emit(event, payload);
+  }
+
+  emitToUser(userId: string, event: string, payload: unknown) {
+    this.server?.to(`user:${userId}`).emit(event, payload);
   }
 }

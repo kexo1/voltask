@@ -8,11 +8,14 @@ import {
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import {
+  NotificationType,
   Prisma,
   TeamInvitationStatus,
   TeamRole,
 } from '../generated/prisma/client';
+import { teamManagerRoles } from '../teams/team-permissions';
 import { PrismaService } from '../database/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateTeamInvitationDto } from './dto/create-team-invitation.dto';
 
 const MAX_TEAMS_PER_USER = 10;
@@ -49,14 +52,17 @@ const invitationInclude = {
 export class InvitationsService {
   private readonly logger = new Logger(InvitationsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async createTeamInvitation(
     teamId: string,
     actorId: string,
     dto: CreateTeamInvitationDto,
   ) {
-    await this.requireOwner(teamId, actorId);
+    await this.requireManager(teamId, actorId);
 
     const invitedUser = await this.prisma.user.findUnique({
       where: { email: dto.email },
@@ -69,10 +75,10 @@ export class InvitationsService {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
 
-    return this.prisma.$transaction(async (transaction) => {
+    const invitation = await this.prisma.$transaction(async (transaction) => {
       await this.lockUser(transaction, invitedUser.id);
       await this.lockTeam(transaction, teamId);
-      await this.requireOwner(teamId, actorId, transaction);
+      await this.requireManager(teamId, actorId, transaction);
 
       const existingMembership = await transaction.teamMember.findUnique({
         where: { teamId_userId: { teamId, userId: invitedUser.id } },
@@ -147,10 +153,27 @@ export class InvitationsService {
         include: invitationInclude,
       });
     });
+
+    try {
+      await this.notificationsService.createNotification({
+        userId: invitation.invitedUserId,
+        type: NotificationType.TEAM_INVITATION,
+        title: 'Pozvánka do tímu',
+        message: `Používateľ ${invitation.invitedBy.displayName} vás pozval do tímu „${invitation.team.name}“.`,
+        link: '/teams',
+      });
+    } catch (error) {
+      this.logger.error(
+        'Nepodarilo sa vytvoriť notifikáciu pre pozvánku do tímu.',
+        error as Error,
+      );
+    }
+
+    return invitation;
   }
 
   async findTeamInvitations(teamId: string, actorId: string) {
-    await this.requireOwner(teamId, actorId);
+    await this.requireManager(teamId, actorId);
 
     return this.prisma.teamInvitation.findMany({
       where: {
@@ -170,7 +193,7 @@ export class InvitationsService {
   ) {
     await this.prisma.$transaction(async (transaction) => {
       await this.lockTeam(transaction, teamId);
-      await this.requireOwner(teamId, actorId, transaction);
+      await this.requireManager(teamId, actorId, transaction);
 
       const invitation = await transaction.teamInvitation.findFirst({
         where: { id: invitationId, teamId },
@@ -356,7 +379,7 @@ export class InvitationsService {
     }
   }
 
-  private async requireOwner(
+  private async requireManager(
     teamId: string,
     userId: string,
     transaction?: Prisma.TransactionClient,
@@ -370,8 +393,8 @@ export class InvitationsService {
     if (!membership) {
       throw new NotFoundException('Tím sa nenašiel.');
     }
-    if (membership.role !== TeamRole.OWNER) {
-      throw new ForbiddenException('Na túto akciu je potrebná rola vlastníka tímu.');
+    if (!teamManagerRoles.includes(membership.role)) {
+      throw new ForbiddenException('Na túto akciu je potrebná rola vlastníka alebo správcu tímu.');
     }
   }
 

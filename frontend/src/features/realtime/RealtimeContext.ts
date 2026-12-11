@@ -11,9 +11,24 @@ export type RealtimeTaskEvent =
   | { type: 'deleted'; taskId: string }
   | { type: 'resync' }
 
-export type RealtimeListener = (event: RealtimeTaskEvent) => void
+export type RealtimeNotification = {
+  id: string
+  userId: string
+  type: 'TEAM_INVITATION' | 'TASK_ASSIGNED' | 'TASK_UNBLOCKED'
+  title: string
+  message: string
+  link: string | null
+  readAt: string | null
+  createdAt: string
+}
 
-export type RealtimeContextValue = {
+type RealtimeEvent =
+  | RealtimeTaskEvent
+  | { type: 'notification'; notification: RealtimeNotification }
+
+export type RealtimeListener = (event: RealtimeEvent) => void
+
+type RealtimeContextValue = {
   status: RealtimeStatus
   activeProjectId: string | null
   subscribe: (listener: RealtimeListener) => () => void
@@ -27,6 +42,5 @@ export const RealtimeContext = createContext<RealtimeContextValue>({
 
 export type RealtimeProviderProps = {
   authenticated: boolean
-  projectId?: string | null
   children: ReactNode
 }

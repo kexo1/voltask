@@ -12,35 +12,27 @@ import {
   type ProjectSocketConnection,
 } from './projectSocket'
 
-function getActiveProjectId(pathname: string, search: string): string | null {
-  const projectMatch = pathname.match(
-    /\/(?:projects?|projekty)\/([^/?#]+)(?:\/|$)/,
-  )
-  if (projectMatch) return decodeURIComponent(projectMatch[1])
-
-  const queryProjectId = new URLSearchParams(search).get('projectId')
-  return queryProjectId?.trim() ? queryProjectId : null
+function getActiveProjectId(pathname: string): string | null {
+  const projectMatch = pathname.match(/^\/projects\/([^/?#]+)(?:\/|$)/)
+  return projectMatch ? decodeURIComponent(projectMatch[1]) : null
 }
 
 export function RealtimeProvider({
   authenticated,
-  projectId: providedProjectId,
   children,
 }: RealtimeProviderProps) {
   const location = useLocation()
   const [status, setStatus] = useState<RealtimeStatus>('disconnected')
   const [statusProjectId, setStatusProjectId] = useState<string | null>(null)
   const listenersRef = useRef(new Set<RealtimeListener>())
-  const routedProjectId = getActiveProjectId(location.pathname, location.search)
-  const projectId =
-    providedProjectId?.trim() || routedProjectId
+  const projectId = getActiveProjectId(location.pathname)
   const activeProjectId = authenticated && projectId ? projectId : null
 
   useEffect(() => {
     let connection: ProjectSocketConnection | null = null
     const listeners = listenersRef.current
 
-    if (!activeProjectId) {
+    if (!authenticated) {
       listeners.clear()
       return
     }
@@ -71,6 +63,11 @@ export function RealtimeProvider({
           listener({ type: 'deleted', taskId: event.taskId }),
         )
       },
+      onNotification: (notification) => {
+        listeners.forEach((listener) =>
+          listener({ type: 'notification', notification }),
+        )
+      },
       onReconnected: () => {
         listeners.forEach((listener) => listener({ type: 'resync' }))
       },
@@ -78,9 +75,8 @@ export function RealtimeProvider({
 
     return () => {
       connection?.disconnect()
-      listeners.clear()
     }
-  }, [activeProjectId])
+  }, [activeProjectId, authenticated])
 
   const subscribe = useCallback((listener: RealtimeListener) => {
     listenersRef.current.add(listener)

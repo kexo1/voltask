@@ -33,5 +33,6 @@ export class CreateTaskDto {
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @IsNotEmpty({ message: 'Riešiteľ nesmie byť prázdny reťazec.' })
   assigneeId?: string;
 }

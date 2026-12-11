@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import logo from '../assets/voltask-logo.png'
+import NotificationCenter from '../features/notifications/NotificationCenter'
 import { RealtimeStatusIndicator } from '../features/realtime/RealtimeStatusIndicator'
 import { logout } from '../pages/authApi'
 
-export default function Navbar({ onLogout }: { onLogout: () => void }) {
+export default function Navbar({ onLogout, hasInvitations }: { onLogout: () => void; hasInvitations: boolean }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
 
@@ -44,6 +45,9 @@ export default function Navbar({ onLogout }: { onLogout: () => void }) {
           to="/teams"
         >
           Tímy
+          {hasInvitations && (
+            <span className="app-nav__notification-dot" role="img" aria-label="Čakajúce pozvánky" />
+          )}
         </NavLink>
         <NavLink
           className={({ isActive }) => `app-nav__link${isActive ? ' is-active' : ''}`}
@@ -60,6 +64,7 @@ export default function Navbar({ onLogout }: { onLogout: () => void }) {
           {isLoggingOut ? 'Odhlasujem…' : 'Odhlásiť sa'}
         </button>
       </nav>
+      <NotificationCenter />
       <div className="app-nav__realtime" aria-label="Stav realtime pripojenia">
         <RealtimeStatusIndicator />
       </div>

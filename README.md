@@ -1,250 +1,170 @@
 # Voltask
 
-Voltask je tímový projekt pre predmet Tímový projekt na UCM: platforma na
-evidenciu tímov a úloh, Kanban nástenka, real-time aktualizácie a prehľad progresu.
+Voltask je webová aplikácia na správu tímov, projektov a úloh s Kanban
+nástenkou, závislosťami medzi úlohami, real-time synchronizáciou a notifikáciami.
 
-## Spustenie cez Docker
+## Hlavné funkcie
 
-Požiadavky: Docker Desktop s Docker Compose.
+- **Osobné a tímové projekty:** Používateľ môže spravovať vlastné osobné projekty
+  aj zdieľané tímové projekty s priradenými členmi.
+- **Tímy, roly a pozvánky:** Roly `OWNER`, `ADMIN` a `MEMBER`, vstup do tímu
+  cez pozvánky so 7-dňovou platnosťou a voliteľné farby avatarov členov.
+- **Kanban nástenka a závislosti úloh:** Presúvanie úloh drag-and-drop medzi
+  stavmi `TODO`, `IN_PROGRESS` a `DONE`, smerované závislosti úloh s ochranou
+  proti cyklom a blokovaním prechodu pri nedokončených prerekvizitách.
+- **Real-time aktualizácie a notifikácie:** Okamžitá synchronizácia úloh cez
+  WebSocket (Socket.IO) a perzistentné centrum notifikácií (pozvánky do tímu,
+  priradenie úlohy, odblokovanie závislej úlohy).
+- **Discord integrácia:** Voliteľné odosielanie embed notifikácií o zmenách úloh
+  cez vlastný Discord webhook nastavený pre konkrétny projekt.
+- **Bezpečná autentifikácia:** `HttpOnly` cookie JWT prístupové tokeny,
+  serverové relácie s rotáciou refresh tokenov a detekciou ich opakovaného
+  použitia, CSRF kontrola `Origin`, `Helmet` a rate-limiting.
+
+## Technologický stack
+
+| Vrstva | Technológie |
+|---|---|
+| Frontend | React, TypeScript, Vite, React Router, `@dnd-kit/core`, `socket.io-client` |
+| Backend | NestJS, TypeScript, Prisma ORM, Socket.IO, Helmet, `@nestjs/throttler` |
+| Databáza | PostgreSQL 16 |
+| Infraštruktúra | Docker, Docker Compose, GitHub Actions CI |
+
+## Spustenie aplikácie
+
+Požiadavky: **Docker** a **Docker Compose**.
 
 1. Skopíruj `.env.example` do `.env`.
 2. Vygeneruj `JWT_SECRET` (minimálne 32 náhodných bajtov), napríklad v PowerShelli:
 
    ```powershell
-   $bytes = New-Object byte[] 32
-   $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-   $rng.GetBytes($bytes)
-   [Convert]::ToBase64String($bytes)
-   $rng.Dispose()
+   [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
    ```
 
-   Vlož výsledok do `.env` ako `JWT_SECRET`. Každý člen tímu používa vlastný
-   lokálny secret; `.env` sa necommitne.
-3. Spusti projekt:
+   alebo v Linuxe/macOS:
+
+   ```sh
+   openssl rand -base64 32
+   ```
+
+   Výsledok vlož do `.env` ako hodnotu `JWT_SECRET`.
+3. Spusti celý stack z koreňa repozitára:
 
    ```sh
    docker compose up --build
    ```
 
-4. Otvor aplikácie:
+   Pri štarte backend automaticky vygeneruje Prisma klienta a aplikuje všetky
+   databázové migrácie (`prisma migrate deploy`).
+
+4. Aplikácia a služby sú dostupné na adresách:
 
    | Služba | Adresa |
    |---|---|
-   | Voltask React aplikácia | http://localhost:5173 |
-   | Node.js/NestJS API health check | http://localhost:3000/api/health |
-   | PostgreSQL | localhost:5432 |
+   | Webová aplikácia (React / Vite) | http://localhost:5173 |
+   | Backend API health check (NestJS) | http://localhost:3000/api/health |
+   | PostgreSQL | `localhost:5432` |
 
-Každý člen tímu klonuje repozitár a vytvorí si vlastný `.env` z `.env.example`.
-Potom spustí rovnaké `docker compose up --build`; netreba samostatne inštalovať
-Node.js, NestJS ani PostgreSQL. Docker vytvorí oddelenú lokálnu databázu pre
-každý počítač. Prvé spustenie backendu aplikuje verzované Prisma migrácie.
-
-Discord webhook je voliteľný. Jeho URL nastav v `.env` ako
-`DISCORD_WEBHOOK_URL`; webhook neposielaj do Gitu ani tímového chatu. Súbor `.env`
-obsahuje lokálne nastavenia a tajomstvá a nesmie sa commitnúť.
-
-Užitočné Docker príkazy z koreňa repozitára:
+Užitočné Docker príkazy:
 
 ```sh
-docker compose up --build       # spustí alebo prestavia všetky služby
-docker compose logs -f api      # Node.js/NestJS logy
-docker compose logs -f postgres # PostgreSQL logy
-docker compose down             # zastaví kontajnery, dáta databázy ponechá
+docker compose up --build       # spustenie alebo prestavanie služieb
+docker compose logs -f api      # logy backendu
+docker compose down             # zastavenie kontajnerov (dáta DB ostanú zachované)
+docker compose down -v          # zastavenie a vymazanie lokálnej databázy
 ```
-
-`docker compose down -v` navyše vymaže lokálnu databázu. Použi ho iba vtedy,
-keď chceš zahodiť všetky lokálne dáta.
 
 ## Štruktúra projektu
 
-| Cesta | Obsah |
-|---|---|
-| `frontend/src/` | React + TypeScript aplikácia (Vite) |
-| `backend/src/` | NestJS API, WebSocket gateway a moduly podľa oblastí |
-| `backend/test/` | API testovacie požiadavky a výsledky |
-| `backend/prisma/` | Prisma schéma a verzované databázové migrácie |
-| `docker-compose.yml` | PostgreSQL, Node.js/NestJS API a React/Vite služby, porty a volume |
-| `.github/workflows/` | Automatický build a lint pri pushi a pull requeste |
-| `AGENTS.md` | Pokyny pre prácu s projektom a tímové konvencie |
-
-PostgreSQL je databázový server; Prisma je ORM a nástroj na schému/migrácie.
-Obe technológie používame spolu.
-
-### Teams API (prototyp)
-
-Prihlasovacie endpointy vytvárajú JWT. Registrácia vytvorí používateľa aj jeho
-predvolený tím `Môj tím`; pri prihlásení sa predvolený tím doplní aj starším
-účtom, ktorý ešte nie je členom žiadneho tímu. Vytvorenie ďalšieho tímu vyžaduje
-JWT a jeho tvorca sa stane vlastníkom.
-
-| Metóda a cesta | Čo robí |
-|---|---|
-| `POST /api/auth/register` | Zaregistruje používateľa, vytvorí mu predvolený tím a vráti JWT |
-| `POST /api/auth/login` | Overí prihlasovacie údaje, prípadne doplní predvolený tím a vráti JWT s platnosťou 1 hodina |
-
-Registrácia prijíma `email`, `displayName` a `password`. Prihlásenie prijíma
-`email` a `password`. Úspešná odpoveď obsahuje `user` a `accessToken`; hash hesla
-sa v odpovedi nevracia. Duplicitný email vráti `409`, neplatné údaje `400` a
-nesprávne prihlasovacie údaje `401`.
-
-Príklad:
-
-```sh
-curl -X POST http://localhost:3000/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d "{\"email\":\"student@example.test\",\"displayName\":\"Student\",\"password\":\"StrongPass123\"}"
+```text
+.
+├── backend/
+│   ├── prisma/
+│   │   ├── schema.prisma       # Definícia databázového modelu
+│   │   └── migrations/         # Verzované SQL migrácie
+│   ├── src/
+│   │   ├── auth/               # Registrácia, prihlásenie, cookies, relácie, guardy
+│   │   ├── database/           # PrismaService a pripojenie na PostgreSQL
+│   │   ├── events/             # Socket.IO gateway (projektové a používateľské room-y)
+│   │   ├── health/             # Health-check endpoint (/api/health)
+│   │   ├── invitations/        # Pozvánky do tímov (vytvorenie, prijatie, odmietnutie)
+│   │   ├── notifications/      # Perzistentné notifikácie a Discord webhook služba
+│   │   ├── projects/           # Projekty, členovia projektov, webhooky, dashboard súhrn
+│   │   ├── tasks/              # Úlohy, stavy a závislosti (s detekciou cyklov)
+│   │   └── teams/              # Tímy, členstvo, roly a tímový progres
+│   ├── test/                   # E2E testy (Vitest + Supertest)
+│   └── API.md                  # Detailný prehľad REST a WebSocket API
+├── frontend/
+│   └── src/
+│       ├── assets/             # Logo, favicon a SVG ikony
+│       ├── components/         # Navigácia, modály, spoločné UI prvky a AppShell štýly
+│       ├── features/
+│       │   ├── kanban/         # Kanban stĺpce, karty, formulár a detail úlohy
+│       │   ├── notifications/  # Centrum notifikácií v navigácii
+│       │   └── realtime/       # Socket.IO klient, provider a stav pripojenia
+│       ├── pages/              # Stránky (Dashboard, Projekty, Nástenka, Tímy, Profil, Auth)
+│       └── shared/api/         # Centrálny apiFetch s automatickým refreshom pri 401
+├── docker-compose.yml          # Definícia služieb postgres, api a frontend
+└── .env.example                # Vzor lokálnej konfigurácie
 ```
 
-| Metóda a cesta | Čo robí |
-|---|---|
-| `GET /api/teams` | Vráti tímy, počet členov a počet úloh v každom Kanban stave |
-| `POST /api/teams` | Vytvorí tím a pridá tvorcu ako vlastníka; vyžaduje JWT, `name` (1–80 znakov), voliteľné `description` (najviac 500 znakov) |
-| `GET /api/teams/:id` | Vráti detail tímu, členov, úlohy a súhrn progresu |
+## Architektúra a fungovanie
 
-Príklad vytvorenia tímu:
+### Autentifikácia a bezpečnosť
+- Backend ukladá prístupový a obnovovací token do `HttpOnly` cookies
+  (`voltask_access`, `voltask_refresh`).
+- Každé prihlásenie vytvára záznam v `AuthSession`. Pri obnove cez
+  `POST /api/auth/refresh` sa refresh token rotuje a starý hash sa uloží do
+  `UsedRefreshToken`; pri pokuse o opätovné použitie už rotovaného tokenu sa
+  celá relácia zneplatní.
+- Mutujúce požiadavky kontroluje `CsrfGuard` (overenie hlavičky `Origin` voči
+  `FRONTEND_URL`). Globálny `ThrottlerGuard` a `Helmet` chránia API pred
+  zneužitím.
 
-```sh
-curl -X POST http://localhost:3000/api/teams \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <accessToken>" \
-  -d "{\"name\":\"Tím A\",\"description\":\"Ukážkový tím\"}"
-```
+### Projekty, tímy a úlohy
+- Nový používateľ môže okamžite vytvárať osobné projekty bez potreby tímu.
+- V tíme možno nových členov pridať výhradne cez pozvánku
+  (`POST /api/teams/:id/invitations`), ktorú pozvaný používateľ prijme alebo
+  odmietne. Členov tímu potom vlastník alebo správca priraďuje k tímovým
+  projektom.
+- Úlohy patria projektu a podporujú závislosti (`TaskDependency`). Backend
+  pri pridávaní závislosti kontroluje cykly a bráni presunu úlohy do
+  `IN_PROGRESS` alebo `DONE`, kým nie sú všetky jej prerekvizity v stave `DONE`.
 
-Odpoveď so súhrnom progresu obsahuje počty `total`, `todo`, `inProgress` a
-`done`. Pri neplatnom vstupe API vráti `400`, pri neexistujúcom tíme `404`.
+### Real-time a notifikácie
+- Po úspešnom WebSocket handshake sa klient automaticky pripojí do svojej
+  osobnej miestnosti `user:<userId>` (udalosť `notification:new`) a pri otvorení
+  nástenky do projektovej miestnosti `project:<projectId>` (`task:created`,
+  `task:updated`, `task:deleted`).
+- Pre každý projekt možno v jeho nastaveniach pridať vlastný Discord webhook
+  (URL sa validuje iba na oficiálnu doménu Discordu).
+- Podrobný opis všetkých endpointov a payloadov sa nachádza v
+  [`backend/API.md`](backend/API.md).
 
-## Ktoré konfiguračné súbory riešiť
+## Databázová schéma
 
-Nemusíš poznať všetky konfigurácie naraz. Pri bežnej práci najčastejšie upravíš
-zdrojové súbory v `frontend/src/` alebo `backend/src/`.
-
-| Súbor | Na čo slúži | Bežné pravidlo |
-|---|---|---|
-| `frontend/package.json` | Frontendové knižnice a príkazy `build`, `lint`, `dev` | Príkaz spustíš cez `npm run <názov>` |
-| `frontend/package-lock.json` | Presné verzie frontendových knižníc | Udržiava ho npm; ručne ho neupravuj |
-| `backend/package.json` | Backendové knižnice a príkazy vrátane Prisma | Nové balíky pridávaj cez `npm install` |
-| `backend/package-lock.json` | Presné verzie backendových knižníc | Commituje sa spolu s `package.json` |
-| `docker-compose.yml` | Ako sa spolu spúšťajú PostgreSQL, Node.js/NestJS API a React/Vite | Zmena portov alebo služieb patrí sem |
-| `.env.example` | Vzor lokálnych nastavení pre Docker Compose | Bez reálnych hesiel a webhookov |
-| `.env` | Tvoje lokálne nastavenia | Je ignorovaný Gitom; neposielaj ho spolužiakom |
-| `backend/prisma/schema.prisma` | Tabuľky, polia a vzťahy databázy | Zmenu schémy sprevádza nová migrácia |
-| `backend/prisma/migrations/` | História prenosných databázových zmien | Migrácie commituj; nemaž ani neupravuj už zdieľané |
-| `backend/prisma.config.ts` | Nastavenie Prisma schémy a ciest migrácií | Zvyčajne netreba meniť |
-| `backend/tsconfig.json`, `frontend/tsconfig*.json` | Pravidlá TypeScript kompilátora | Menia sa len pri zámere zmeniť type-check |
-| `frontend/vite.config.ts` | Vývojový frontend server a API/WebSocket proxy | Vďaka proxy frontend volá backend cez rovnaký origin |
-| `Dockerfile`, `.dockerignore` | Ako sa zostaví image danej služby a čo do nej nekopírovať | Uprav pri zmene Docker buildu |
-| `.github/workflows/ci.yml` | Automatické kontroly na GitHube pri PR | CI musí prejsť pred zlúčením |
-| `.gitignore` | Súbory, ktoré Git nemá commitovať | `.env`, `node_modules` a build výstupy ignorujeme |
-
-Názov projektu v Compose je `voltask`. Služby sú pomenované podľa toho, čo v
-nich beží: `api` je Node.js/NestJS, `postgres` je PostgreSQL a `frontend` je
-React/Vite. Docker kontajnery majú názvy `voltask-api-1`, `voltask-postgres-1`
-a `voltask-frontend-1`. Tento interný názov
-nemení adresu GitHub repozitára.
-
-## Branch stratégia a pull requesty
-
-- `main` — stabilná verzia; chráňte ju pravidlami GitHubu, bez priameho pushu.
-- `develop` — integračná vetva pre aktuálnu prácu tímu; tiež bez priameho pushu.
-- Pracovné vetvy zakladajte z `develop`:
-  - `feature/<číslo-úlohy>-<stručný-názov>` — nová funkcionalita, napr. `feature/12-team-api`
-  - `fix/<číslo-úlohy>-<stručný-názov>` — oprava chyby
-  - `docs/<stručný-názov>` — dokumentácia
-  - `chore/<stručný-názov>` — údržba, konfigurácia alebo tooling
-- Otvorte PR do `develop`, priraďte reviewera a počkajte na CI. PR do `main`
-  vytvárajte z `develop`, keď je verzia pripravená na odovzdanie/prezentáciu.
-- Jedna vetva má riešiť jednu dohodnutú úlohu. Pred prácou si s tímom
-  zosúlaďte API a Prisma modely, ak sa zmena dotýka frontendu aj backendu.
-- Commit správy píšte stručne v štýle `feat: add team endpoint`,
-  `fix: handle missing assignee`, `docs: clarify local setup`.
-
-Na GitHube nastavte branch protection pre `main` a `develop`: zakázať priamy
-push a vyžadovať aspoň jedno schválenie PR a úspešný CI workflow. Toto nastavenie
-sa robí v GitHub repozitári, nie v lokálnom Gite.
-
-### Vrátenie commitu
-
-Ak už commit pushneš alebo ho mohli stiahnuť spolužiaci, vytvor opačný commit:
-
-```sh
-git log -1 --oneline
-git revert <hash-commitu>
-git push
-```
-
-`git revert` zachová históriu a je bezpečný pre zdieľanú vetvu. Ak commit ešte
-nebol pushnutý a je posledný, môžeš ho zrušiť a ponechať zmeny pripravené na
-úpravu:
-
-```sh
-git reset --soft HEAD~1
-```
-
-Na zdieľanej vetve nepoužívaj `git reset` ani `git push --force`; prepísali by
-históriu, ktorú môžu mať spolužiaci už stiahnutú.
-
-## Kontroly pred PR
-
-```sh
-cd backend
-npm run db:generate
-npm run build
-```
-
-## Kanban nástenka
-
-Kanban frontend obsahuje nástenku tímov a úloh. Načítava úlohy z backendu,
-ukladá zmeny stavov a odosiela nové úlohy cez API.
-
-### Štruktúra Kanban časti
-
-- `frontend/src/features/kanban/components/BoardColumn.tsx` – vykreslí jeden
-  stĺpec nástenky a jeho úlohy.
-- `frontend/src/features/kanban/components/TaskCard.tsx` – vykreslí kartu úlohy
-  a zapojí ju do presúvania.
-- `frontend/src/features/kanban/components/TaskDetailPanel.tsx` – zobrazí
-  read-only detail vybratej úlohy.
-- `frontend/src/features/kanban/data/taskApi.ts` – volania API pre tímy a úlohy.
-- `frontend/src/features/kanban/types/task.ts` – typ úlohy, možné stavy a
-  definícia stĺpcov.
-- `frontend/src/pages/BoardPage.tsx` – spája Kanban časti do jednej nástenky.
-
-### Ako funguje nástenka
-
-`BoardPage` prijíma `teamId` z route `/teams/:teamId/board` a načíta iba úlohy
-daného tímu. Pre každý stav z `COLUMNS` vytvorí `BoardColumn`. Karty je možné
-presúvať myšou aj dotykom pomocou knižnice `@dnd-kit/core`.
-
-Po presunutí karty sa stav optimisticky zmení a uloží cez
-`PATCH /api/tasks/:id/status`. Pri chybe sa obnoví pôvodný stav a zobrazí sa
-chybové hlásenie. Nová úloha sa vytvára cez tlačidlo `+` a bočný panel. Kliknutie
-na kartu otvorí read-only detail, pretože backend zatiaľ nepodporuje úplnú
-editáciu názvu a popisu.
-
-### Databázová schéma
-
-Kanban používa PostgreSQL databázu spravovanú cez Prisma. Nástenka pracuje
-hlavne s tímami, členstvom v tíme a úlohami. Závislosti medzi úlohami sú
-uložené v spojovacej tabuľke `TaskDependency`.
+Aplikácia používa PostgreSQL spravovanú cez Prisma ORM. Zdrojom schémy je
+[`backend/prisma/schema.prisma`](backend/prisma/schema.prisma).
 
 ```mermaid
 erDiagram
-    USER ||--o{ TEAM_MEMBER : "je členom"
     TEAM ||--o{ TEAM_MEMBER : "má členov"
-    TEAM ||--o{ TASK : "obsahuje"
-    USER ||--o{ TASK : "vytvoril"
-    USER o|--o{ TASK : "rieši"
-    TASK ||--o{ TASK_DEPENDENCY : "závisí od"
-    TASK ||--o{ TASK_DEPENDENCY : "je závislosťou"
+    TEAM ||--o{ TEAM_INVITATION : "má pozvánky"
+    TEAM o|--o{ PROJECT : "združuje"
+    PROJECT ||--o{ PROJECT_MEMBER : "má členov"
+    PROJECT ||--o{ TASK : "obsahuje"
+    TASK ||--o{ TASK_DEPENDENCY : "závisí od / blokuje"
 
-    USER {
-        string id PK
-        string email UK
-        string displayName
-        string passwordHash
-        datetime createdAt
-        datetime updatedAt
-    }
+    USER ||--o{ TEAM_MEMBER : "je členom"
+    USER ||--o{ TEAM_INVITATION : "prijal / odoslal"
+    USER ||--o{ PROJECT : "vlastní"
+    USER ||--o{ PROJECT_MEMBER : "priradený k"
+    USER ||--o{ TASK : "vytvoril / rieši"
+
+    USER ||--o{ NOTIFICATION : "dostáva"
+    USER ||--o{ AUTH_SESSION : "má relácie"
+    AUTH_SESSION ||--o{ USED_REFRESH_TOKEN : "rotované tokeny"
+
     TEAM {
         string id PK
         string name
@@ -256,16 +176,42 @@ erDiagram
         string teamId PK, FK
         string userId PK, FK
         TeamRole role
+        string avatarColor
+        datetime joinedAt
+    }
+    TEAM_INVITATION {
+        string id PK
+        string teamId FK
+        string invitedUserId FK
+        string invitedById FK
+        TeamInvitationStatus status
+        datetime respondedAt
+        datetime expiresAt
+        datetime createdAt
+    }
+    PROJECT {
+        string id PK
+        string ownerId FK
+        string teamId FK
+        string name
+        string description
+        string discordWebhookUrl
+        datetime createdAt
+        datetime updatedAt
+    }
+    PROJECT_MEMBER {
+        string projectId PK, FK
+        string userId PK, FK
         datetime joinedAt
     }
     TASK {
         string id PK
+        string projectId FK
+        string creatorId FK
+        string assigneeId FK
         string title
         string description
         TaskStatus status
-        string teamId FK
-        string creatorId FK
-        string assigneeId FK
         datetime createdAt
         datetime updatedAt
     }
@@ -274,23 +220,71 @@ erDiagram
         string dependsOnId PK, FK
         datetime createdAt
     }
+    USER {
+        string id PK
+        string email UK
+        string displayName
+        string passwordHash
+        datetime createdAt
+        datetime updatedAt
+    }
+    NOTIFICATION {
+        string id PK
+        string userId FK
+        NotificationType type
+        string title
+        string message
+        string link
+        datetime readAt
+        datetime createdAt
+    }
+    AUTH_SESSION {
+        string id PK
+        string userId FK
+        string refreshTokenHash UK
+        boolean rememberMe
+        datetime lastUsedAt
+        datetime expiresAt
+        datetime createdAt
+    }
+    USED_REFRESH_TOKEN {
+        string id PK
+        string sessionId FK
+        string tokenHash UK
+        datetime createdAt
+    }
 ```
 
-Vzťahy a mazanie záznamov:
+### Prehľad tabuliek
 
-- `TeamMember` je spojovacia tabuľka medzi `User` a `Team`; dvojica `teamId` +
-  `userId` tvorí zložený primárny kľúč.
-- Každá `Task` patrí do jedného tímu a má jedného autora. Pri zmazaní tímu sa
-  jeho úlohy a členstvá odstránia kaskádovo.
-- Riešiteľ úlohy je voliteľný; pri zmazaní používateľa sa `assigneeId` nastaví
-  na `NULL`.
-- `TaskDependency` modeluje závislosti medzi úlohami a zložený kľúč zabraňuje
-  duplicitnej dvojici závislosti.
+| Tabuľka | Účel | Kľúčové väzby a pravidlá |
+|---|---|---|
+| `User` | Používateľské účty | Unikátny `email`, hash hesla (`bcryptjs`). |
+| `AuthSession` | Aktívne prihlasovacie relácie | Unikátny `refreshTokenHash`; kaskádové mazanie pri zmazaní `User`. |
+| `UsedRefreshToken` | História použitých refresh tokenov | Slúži na detekciu zneužitia rotovaného tokenu; kaskádové mazanie s `AuthSession`. |
+| `Team` | Pracovné tímy | Pri zmazaní sa kaskádovo zmažú členstvá, pozvánky aj tímové projekty. |
+| `TeamMember` | Členstvo používateľa v tíme | Zložený PK `(teamId, userId)`, rola (`OWNER` / `ADMIN` / `MEMBER`), voliteľná `avatarColor`. |
+| `TeamInvitation` | Pozvánky do tímu | Stav (`PENDING` / `ACCEPTED` / `DECLINED`) a expirácia `expiresAt`. |
+| `Project` | Osobné (`teamId = NULL`) a tímové projekty | Voliteľná `discordWebhookUrl`; pri zmazaní sa kaskádovo zmažú členovia aj úlohy. |
+| `ProjectMember` | Priradenie člena tímu k projektu | Zložený PK `(projectId, userId)`. |
+| `Task` | Kanban úlohy v projekte | Stav (`TODO` / `IN_PROGRESS` / `DONE`), autor (`Restrict`) a voliteľný riešiteľ (`SetNull`). |
+| `TaskDependency` | Závislosti medzi úlohami | Zložený PK `(taskId, dependsOnId)` zabraňuje duplicitám; kaskádové mazanie s úlohou. |
+| `Notification` | Perzistentné notifikácie používateľa | Typ (`TEAM_INVITATION` / `TASK_ASSIGNED` / `TASK_UNBLOCKED`), stav prečítania `readAt`. |
 
-Zdrojom schémy je [`backend/prisma/schema.prisma`](backend/prisma/schema.prisma).
+## Lokálny build a testy
+
+Backend (`backend/`):
 
 ```sh
-cd frontend
+npm run db:generate
+npm run lint
+npm run build
+npm run test:e2e
+```
+
+Frontend (`frontend/`):
+
+```sh
 npm run lint
 npm run build
 ```

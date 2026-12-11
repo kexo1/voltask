@@ -7,7 +7,6 @@ import {
   Routes,
   useLocation,
   useNavigate,
-  useParams,
 } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import './components/AppShell.css'
@@ -18,6 +17,8 @@ import LoginPage from './pages/LoginPage'
 import ProfilePage from './pages/ProfilePage'
 import RegisterPage from './pages/RegisterPage'
 import TeamsPage from './pages/TeamsPage'
+import { useWorkspaceData } from './pages/useWorkspaceData'
+import { getMyTeamInvitations } from './pages/workspaceApi'
 import { getCurrentUser, type AuthUser } from './pages/authApi'
 import { RealtimeProvider } from './features/realtime/RealtimeProvider'
 import { RealtimeNotifications } from './features/realtime/RealtimeNotifications'
@@ -29,12 +30,14 @@ type AuthState =
 
 function AppLayout({ onLogout }: { onLogout: () => void }) {
   const location = useLocation()
+  const invitations = useWorkspaceData(getMyTeamInvitations, 30_000)
+  const hasInvitations = invitations.state.status === 'ready' && invitations.state.data.length > 0
 
   return (
     <div className="app-shell">
-      <Navbar onLogout={onLogout} />
+      <Navbar onLogout={onLogout} hasInvitations={hasInvitations} />
       <div className="app-shell__main" key={location.pathname}>
-        <Outlet />
+        <Outlet context={invitations} />
       </div>
       <RealtimeNotifications />
     </div>
@@ -62,13 +65,6 @@ function RegisterRoute({ onLogin }: { onLogin: (user: AuthUser) => void }) {
       onLogin={() => navigate('/login')}
       onSuccess={(response) => onLogin(response.user)}
     />
-  )
-}
-
-function LegacyTeamBoardRoute() {
-  const { teamId } = useParams()
-  return (
-    <Navigate to={teamId ? `/projects?team=${encodeURIComponent(teamId)}` : '/teams'} replace />
   )
 }
 
@@ -139,16 +135,9 @@ export default function App() {
               element={user && <ProjectBoardPage userId={user.id} />}
             />
             <Route path="/teams" element={user && <TeamsPage userId={user.id} />} />
-            <Route path="/teams/:teamId/board" element={<LegacyTeamBoardRoute />} />
             <Route
               path="/profile"
-              element={
-                user ? (
-                  <ProfilePage user={user} onUserUpdated={setAuthenticatedUser} />
-                ) : (
-                  <Navigate to="/login" replace />
-                )
-              }
+              element={user && <ProfilePage user={user} onUserUpdated={setAuthenticatedUser} />}
             />
           </Route>
         </Route>
@@ -172,7 +161,6 @@ export default function App() {
             )
           }
         />
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </RealtimeProvider>

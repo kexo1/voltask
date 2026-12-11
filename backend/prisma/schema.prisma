@@ -9,6 +9,7 @@ datasource db {
 
 enum TeamRole {
   OWNER
+  ADMIN
   MEMBER
 }
 
@@ -22,6 +23,12 @@ enum TeamInvitationStatus {
   PENDING
   ACCEPTED
   DECLINED
+}
+
+enum NotificationType {
+  TEAM_INVITATION
+  TASK_ASSIGNED
+  TASK_UNBLOCKED
 }
 
 model User {
@@ -39,6 +46,7 @@ model User {
   authSessions            AuthSession[]
   receivedTeamInvitations TeamInvitation[] @relation("TeamInvitationRecipient")
   sentTeamInvitations     TeamInvitation[] @relation("TeamInvitationSender")
+  notifications           Notification[]
 }
 
 model AuthSession {
@@ -78,12 +86,13 @@ model Team {
 }
 
 model TeamMember {
-  teamId   String
-  userId   String
-  role     TeamRole @default(MEMBER)
-  joinedAt DateTime @default(now())
-  team     Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId      String
+  userId      String
+  role        TeamRole @default(MEMBER)
+  avatarColor String?
+  joinedAt    DateTime @default(now())
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([teamId, userId])
   @@index([userId])
@@ -165,4 +174,19 @@ model TeamInvitation {
   @@index([teamId, status])
   @@index([invitedUserId, status])
   @@index([expiresAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, createdAt])
 }
