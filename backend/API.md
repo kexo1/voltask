@@ -367,6 +367,65 @@ Odmietne čakajúcu pozvánku adresovanú prihlásenému používateľovi a ozna
 
 Response `201`: aktualizovaný objekt pozvánky so stavom `DECLINED`.
 
+## Notifikácie
+
+Notifikácie sa ukladajú do databázy a zároveň sa pri vzniku posielajú v reálnom
+čase cez WebSocket udalosť `notification:new` do osobnej miestnosti používateľa
+(`user:<userId>`), do ktorej je prihlásený klient pripojený automaticky po
+úspešnom WebSocket handshake.
+
+Podporované typy notifikácií (`type`):
+- `TEAM_INVITATION` — používateľ dostal pozvánku do tímu
+- `TASK_ASSIGNED` — používateľovi bola priradená úloha (pri vytvorení alebo úprave)
+- `TASK_UNBLOCKED` — všetky prerekvizity priradenej úlohy boli dokončené
+
+### `GET /api/notifications?page=1&limit=20&unreadOnly=false`
+
+Vráti stránkovaný zoznam notifikácií prihláseného používateľa a aktuálny počet
+neprečítaných notifikácií. Všetky query parametre sú voliteľné (`page`: 1–1000,
+predvolene `1`; `limit`: 1–100, predvolene `20`; `unreadOnly`: `true`/`false`,
+predvolene `false`).
+
+Response `200`:
+
+```json
+{
+  "items": [
+    {
+      "id": "clnotif1",
+      "userId": "cluser2",
+      "type": "TEAM_INVITATION",
+      "title": "Pozvánka do tímu",
+      "message": "Používateľ Mária vás pozval do tímu „Vývojový tím“.",
+      "link": "/teams",
+      "readAt": null,
+      "createdAt": "2026-12-11T15:15:00.000Z"
+    }
+  ],
+  "unreadCount": 1,
+  "total": 1,
+  "page": 1,
+  "limit": 20
+}
+```
+
+### `PATCH /api/notifications/:id/read`
+
+Označí konkrétnu notifikáciu prihláseného používateľa ako prečítanú. Ak
+notifikácia neexistuje alebo patrí inému používateľovi, vráti `404`.
+
+Response `200`: aktualizovaný objekt notifikácie s vyplneným `readAt`.
+
+### `PATCH /api/notifications/read-all`
+
+Označí všetky neprečítané notifikácie prihláseného používateľa ako prečítané.
+
+Response `200`:
+
+```json
+{ "success": true, "updatedCount": 3 }
+```
+
 ## Tímové API a WebSocket
 
 `GET /api/teams/:id` už nevracia tímovú kolekciu `tasks`; namiesto nej vracia
@@ -416,3 +475,9 @@ Emitovaný po zmazaní úlohy.
   "taskId": "cltask1"
 }
 ```
+
+#### `notification:new`
+
+Emitovaný do osobného room-u `user:<userId>` hneď po vytvorení novej
+perzistentnej notifikácie. Payload má rovnaký tvar ako položka v poli `items`
+z `GET /api/notifications`.
