@@ -263,6 +263,153 @@ aktualizovaná úloha.
 Zmaže úlohu len v zadanom dostupnom projekte; závislosti od/z tejto úlohy sa
 odstránia cez FK cascade. Response `200`: `{ "success": true }`.
 
+## Tímy
+
+Všetky endpointy tímov vyžadujú prihlásenie cez cookie `voltask_access`.
+Pri mutáciách je povinná hlavička `Origin`, ktorá sa musí zhodovať s
+`FRONTEND_URL`. Člen tímu má rolu `MEMBER` alebo `OWNER`; iba vlastník môže
+upravovať tím a spravovať jeho členov.
+
+### `GET /api/teams`
+
+Vráti tímy, ktorých členom je prihlásený používateľ, zoradené od najnovšieho.
+Response `200` je pole:
+
+```json
+[
+  {
+    "id": "clteam1",
+    "name": "Vývojový tím",
+    "description": "Hlavný tím",
+    "createdAt": "2026-11-20T12:00:00.000Z",
+    "updatedAt": "2026-11-20T12:00:00.000Z",
+    "memberCount": 2,
+    "progress": {
+      "total": 3,
+      "todo": 1,
+      "inProgress": 1,
+      "done": 1
+    }
+  }
+]
+```
+
+### `POST /api/teams`
+
+Vytvorí tím a priradí jeho tvorcovi rolu `OWNER`. Používateľ môže byť členom
+najviac 10 tímov; prekročenie limitu vráti `409`.
+
+Request:
+
+```json
+{ "name": "Vývojový tím", "description": "Hlavný tím" }
+```
+
+`name` je povinný reťazec s dĺžkou 1 až 80 znakov. `description` je voliteľný
+reťazec s maximálnou dĺžkou 500 znakov.
+Response `201` je vytvorený tím:
+
+```json
+{
+  "id": "clteam1",
+  "name": "Vývojový tím",
+  "description": "Hlavný tím",
+  "createdAt": "2026-11-20T12:00:00.000Z",
+  "updatedAt": "2026-11-20T12:00:00.000Z"
+}
+```
+
+### `GET /api/teams/:id`
+
+Vráti detail tímu iba jeho členovi. Response `200` obsahuje základné polia tímu,
+`members` (rola, dátum vstupu a používateľ s ID, menom a e-mailom),
+`projects` dostupné prihlásenému používateľovi a `progress` so súčtom úloh
+podľa stavu. Projekty obsahujú `id`, `name`, `description`, `createdAt`,
+`hasDiscordWebhook` a `_count` členov a úloh. Neexistujúci tím ani tím, ktorého
+členom používateľ nie je, vráti `404`.
+
+### `PATCH /api/teams/:id`
+
+Len `OWNER` môže upraviť názov alebo opis tímu. Aspoň jedno z polí `name` alebo
+`description` musí byť zadané; prázdny objekt vráti `400`. Platí rovnaká
+validácia dĺžky ako pri vytvorení.
+
+Request:
+
+```json
+{ "name": "Nový názov", "description": "Nový opis" }
+```
+
+Response `200` je aktualizovaný objekt tímu s poľami `id`, `name`,
+`description`, `createdAt` a `updatedAt`.
+
+### `DELETE /api/teams/:id`
+
+Len `OWNER` môže odstrániť tím. Odstránením tímu sa odstránia aj jeho projekty,
+členstvá a pozvánky. Response `200`: `{ "success": true }`.
+
+### `POST /api/teams/:id/members`
+
+Len `OWNER` môže pridať do tímu existujúceho používateľa podľa e-mailu.
+Používateľ môže byť členom najviac 10 tímov a tím môže mať najviac 100 členov.
+
+Request:
+
+```json
+{ "email": "jan@example.com" }
+```
+
+Response `201`:
+
+```json
+{
+  "teamId": "clteam1",
+  "userId": "cluser2",
+  "role": "MEMBER",
+  "joinedAt": "2026-11-20T12:05:00.000Z",
+  "user": {
+    "id": "cluser2",
+    "email": "jan@example.com",
+    "displayName": "Ján"
+  }
+}
+```
+
+Neexistujúci používateľ vráti `404`; duplicitné členstvo alebo prekročenie
+členského limitu vráti `409`.
+
+### `DELETE /api/teams/:id/members/:userId`
+
+Len `OWNER` môže odstrániť člena tímu. Vlastník nemôže odstrániť sám seba a tím
+musí mať aspoň jedného vlastníka.
+Response `200`: `{ "success": true }`.
+
+### `PATCH /api/teams/:id/members/:userId/role`
+
+Len `OWNER` môže zmeniť rolu člena na `OWNER` alebo `MEMBER`. Tím musí mať
+aspoň jedného vlastníka.
+
+Request:
+
+```json
+{ "role": "OWNER" }
+```
+
+Response `200` je objekt členstva s poľami `teamId`, `userId`, `role`,
+`joinedAt` a `user` (ID, e-mail a zobrazované meno).
+
+### Chybové kódy tímových endpointov
+
+- `400` — neplatné vstupy, prázdna zmena tímu alebo pokus vlastníka odstrániť
+  samého seba.
+- `401` — chýba platné prihlásenie.
+- `403` — prihlásený člen bez roly `OWNER` sa pokúsi spravovať tím alebo členov;
+  pri mutácii môže znamenať aj nepovolený `Origin`.
+- `404` — tím, používateľ alebo členstvo sa nenašlo; detail tímu je tiež skrytý
+  pred používateľom, ktorý nie je jeho členom.
+- `409` — limit členstva alebo tímu bol dosiahnutý, používateľ už je členom
+  tímu, prípadne by odstránenie alebo zmena roly ponechala tím bez vlastníka.
+
 ## Pozvánky do tímov
 
 Vlastník tímu (`OWNER`) môže pozvať existujúceho používateľa do tímu podľa
@@ -367,70 +514,7 @@ Odmietne čakajúcu pozvánku adresovanú prihlásenému používateľovi a ozna
 
 Response `201`: aktualizovaný objekt pozvánky so stavom `DECLINED`.
 
-## Notifikácie
-
-Notifikácie sa ukladajú do databázy a zároveň sa pri vzniku posielajú v reálnom
-čase cez WebSocket udalosť `notification:new` do osobnej miestnosti používateľa
-(`user:<userId>`), do ktorej je prihlásený klient pripojený automaticky po
-úspešnom WebSocket handshake.
-
-Podporované typy notifikácií (`type`):
-- `TEAM_INVITATION` — používateľ dostal pozvánku do tímu
-- `TASK_ASSIGNED` — používateľovi bola priradená úloha (pri vytvorení alebo úprave)
-- `TASK_UNBLOCKED` — všetky prerekvizity priradenej úlohy boli dokončené
-
-### `GET /api/notifications?page=1&limit=20&unreadOnly=false`
-
-Vráti stránkovaný zoznam notifikácií prihláseného používateľa a aktuálny počet
-neprečítaných notifikácií. Všetky query parametre sú voliteľné (`page`: 1–1000,
-predvolene `1`; `limit`: 1–100, predvolene `20`; `unreadOnly`: `true`/`false`,
-predvolene `false`).
-
-Response `200`:
-
-```json
-{
-  "items": [
-    {
-      "id": "clnotif1",
-      "userId": "cluser2",
-      "type": "TEAM_INVITATION",
-      "title": "Pozvánka do tímu",
-      "message": "Používateľ Mária vás pozval do tímu „Vývojový tím“.",
-      "link": "/teams",
-      "readAt": null,
-      "createdAt": "2026-12-11T15:15:00.000Z"
-    }
-  ],
-  "unreadCount": 1,
-  "total": 1,
-  "page": 1,
-  "limit": 20
-}
-```
-
-### `PATCH /api/notifications/:id/read`
-
-Označí konkrétnu notifikáciu prihláseného používateľa ako prečítanú. Ak
-notifikácia neexistuje alebo patrí inému používateľovi, vráti `404`.
-
-Response `200`: aktualizovaný objekt notifikácie s vyplneným `readAt`.
-
-### `PATCH /api/notifications/read-all`
-
-Označí všetky neprečítané notifikácie prihláseného používateľa ako prečítané.
-
-Response `200`:
-
-```json
-{ "success": true, "updatedCount": 3 }
-```
-
-## Tímové API a WebSocket
-
-`GET /api/teams/:id` už nevracia tímovú kolekciu `tasks`; namiesto nej vracia
-prístupné projekty v poli `projects` (s počtami členov a úloh). Tímové prehľady
-počítajú iba úlohy projektov dostupných používateľovi.
+## WebSocket
 
 WebSocket handshake naďalej vyžaduje platnú prístupovú cookie, platnú serverovú
 session a povolený `Origin`. Klient sa pripojí k projektovej miestnosti udalosťou
