@@ -5,8 +5,10 @@ import type { ProjectTaskProgress } from '../pages/projectTaskData'
 export default function ProjectList({
   projects,
   taskProgress,
+  teamId,
 }: {
   projects: Project[]
+  teamId?: string
   taskProgress?: Record<string, ProjectTaskProgress>
 }) {
   return (
@@ -20,7 +22,7 @@ export default function ProjectList({
 
         return (
           <li className="app-card" key={project.id}>
-            <Link className="app-project-list__link" to={projectBoardPath(project.id)}>
+            <Link className="app-project-list__link" to={projectBoardPath(project.id, teamId)}>
               <div className="app-project-list__heading">
                 <h3 className="app-card__title">{project.name}</h3>
                 <span
@@ -32,7 +34,7 @@ export default function ProjectList({
               {description && description !== project.name.trim() && (
                 <p className="app-project-description">{description}</p>
               )}
-              {progress && (
+              {progress && progress.completed > 0 && (
                 <div className="app-project-progress">
                   <span>
                     {progress.completed}/{progress.total} dokončených

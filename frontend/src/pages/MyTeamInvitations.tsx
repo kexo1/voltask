@@ -1,16 +1,29 @@
-import { useState, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import teamIcon from '../assets/icons/team.svg'
+import AppIcon from '../components/AppIcon'
 import WorkspaceLoad from '../components/WorkspaceLoad'
-import { useWorkspaceData } from './useWorkspaceData'
+import type { useWorkspaceData } from './useWorkspaceData'
 import {
   acceptTeamInvitation,
   declineTeamInvitation,
-  getMyTeamInvitations,
+  type getMyTeamInvitations,
 } from './workspaceApi'
 
+const invitationHues = [210, 265, 325, 145, 30]
+
+function invitationHue(id: string) {
+  let hash = 0
+  for (const character of id) {
+    hash = (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0
+  }
+  return invitationHues[hash % invitationHues.length]
+}
+
 export default function MyTeamInvitations({ onResolved }: { onResolved: () => void }) {
-  const loadInvitations = useCallback(() => getMyTeamInvitations(), [])
-  const { state, reload } = useWorkspaceData(loadInvitations)
+  const { state, reload, setState } = useOutletContext<
+    ReturnType<typeof useWorkspaceData<Awaited<ReturnType<typeof getMyTeamInvitations>>>>
+  >()
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -29,7 +42,12 @@ export default function MyTeamInvitations({ onResolved }: { onResolved: () => vo
         await declineTeamInvitation(invitationId)
         setSuccess('Pozvánka bola odmietnutá.')
       }
-      reload()
+      setState((current) =>
+        current.status === 'ready'
+          ? { ...current, data: current.data.filter(({ id }) => id !== invitationId) }
+          : current,
+      )
+      reload(false)
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Pozvánku sa nepodarilo spracovať.')
     } finally {
@@ -51,16 +69,21 @@ export default function MyTeamInvitations({ onResolved }: { onResolved: () => vo
           <ul className="team-invitations__list">
             {state.data.map((invitation) => (
               <li className="team-invitations__item" key={invitation.id}>
-                <div>
-                  <p>
-                    Pozvánka do tímu <strong>{invitation.team.name}</strong>
-                  </p>
-                  <p className="team-invitations__meta">
-                    Pozval vás {invitation.invitedBy.displayName} ({invitation.invitedBy.email})
-                  </p>
-                  <Link to={`/projects?team=${encodeURIComponent(invitation.teamId)}`}>
-                    Zobraziť tím
-                  </Link>
+                <div className="team-invitations__identity">
+                  <span
+                    className="team-invitations__icon"
+                    style={{ backgroundColor: `hsl(${invitationHue(invitation.id)} 60% 35%)` }}
+                  >
+                    <AppIcon src={teamIcon} />
+                  </span>
+                  <div>
+                    <p>
+                      Pozvánka do tímu <strong>{invitation.team.name}</strong>
+                    </p>
+                    <p className="team-invitations__meta">
+                      Pozval vás {invitation.invitedBy.displayName} ({invitation.invitedBy.email})
+                    </p>
+                  </div>
                 </div>
                 <div className="app-card__actions">
                   <button

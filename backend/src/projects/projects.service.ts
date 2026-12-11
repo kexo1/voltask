@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, TeamRole } from '../generated/prisma/client';
+import { teamManagerRoles } from '../teams/team-permissions';
 import { PrismaService } from '../database/prisma.service';
 import { DiscordService } from '../notifications/discord.service';
 import { AddProjectMemberDto } from './dto/add-project-member.dto';
@@ -35,7 +36,7 @@ function accessibleProjectsWhere(userId: string): Prisma.ProjectWhereInput {
       { teamId: null, ownerId: userId },
       {
         team: {
-          is: { members: { some: { userId, role: TeamRole.OWNER } } },
+          is: { members: { some: { userId, role: { in: teamManagerRoles } } } },
         },
       },
       {
@@ -106,9 +107,9 @@ export class ProjectsService {
             `Tím "${createProjectDto.teamId}" sa nenašiel.`,
           );
         }
-        if (ownerMembership.role !== TeamRole.OWNER) {
+        if (!teamManagerRoles.includes(ownerMembership.role)) {
           throw new ForbiddenException(
-            'Na túto akciu je potrebná rola vlastníka tímu.',
+            'Na túto akciu je potrebná rola vlastníka alebo správcu tímu.',
           );
         }
       }
@@ -186,6 +187,7 @@ export class ProjectsService {
           { name: 'Action', value: 'Test message' },
         ],
       },
+      true,
     );
     if (!sent) {
       throw new BadGatewayException(
@@ -282,6 +284,22 @@ export class ProjectsService {
         );
       }
 
+      if (userId === actorId || userId === project.ownerId) {
+        throw new ForbiddenException(
+          'Z projektu nemôžete odobrať jeho vlastníka ani seba.',
+        );
+      }
+
+      const teamMembership = await transaction.teamMember.findUnique({
+        where: { teamId_userId: { teamId: project.teamId, userId } },
+        select: { role: true },
+      });
+      if (teamMembership?.role === TeamRole.OWNER) {
+        throw new ForbiddenException(
+          'Vlastníka tímu nie je možné odobrať z projektu.',
+        );
+      }
+
       const membership = await transaction.projectMember.findUnique({
         where: { projectId_userId: { projectId, userId } },
         select: { userId: true },
@@ -330,7 +348,7 @@ export class ProjectsService {
     if (!teamMembership) {
       throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
     }
-    if (teamMembership.role === TeamRole.OWNER) {
+    if (teamManagerRoles.includes(teamMembership.role)) {
       return project;
     }
 
@@ -363,7 +381,7 @@ export class ProjectsService {
     if (!teamMembership) {
       return false;
     }
-    if (teamMembership.role === TeamRole.OWNER) {
+    if (teamManagerRoles.includes(teamMembership.role)) {
       return true;
     }
 
@@ -401,9 +419,9 @@ export class ProjectsService {
     if (!membership) {
       throw new NotFoundException(`Projekt "${projectId}" sa nenašiel.`);
     }
-    if (membership.role !== TeamRole.OWNER) {
+    if (!teamManagerRoles.includes(membership.role)) {
       throw new ForbiddenException(
-        'Na túto akciu je potrebná rola vlastníka tímu.',
+        'Na túto akciu je potrebná rola vlastníka alebo správcu tímu.',
       );
     }
     return project;

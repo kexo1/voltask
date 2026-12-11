@@ -4,7 +4,7 @@ import logo from '../assets/voltask-logo.png'
 import { RealtimeStatusIndicator } from '../features/realtime/RealtimeStatusIndicator'
 import { logout } from '../pages/authApi'
 
-export default function Navbar({ onLogout }: { onLogout: () => void }) {
+export default function Navbar({ onLogout, hasInvitations }: { onLogout: () => void; hasInvitations: boolean }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
 
@@ -44,6 +44,9 @@ export default function Navbar({ onLogout }: { onLogout: () => void }) {
           to="/teams"
         >
           Tímy
+          {hasInvitations && (
+            <span className="app-nav__notification-dot" role="img" aria-label="Čakajúce pozvánky" />
+          )}
         </NavLink>
         <NavLink
           className={({ isActive }) => `app-nav__link${isActive ? ' is-active' : ''}`}

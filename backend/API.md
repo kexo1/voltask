@@ -9,7 +9,7 @@ rovnaký `Origin` ako nakonfigurovaný `FRONTEND_URL`. Tokeny sa nevracajú v JS
 ### `GET /api/projects`
 
 Vráti projekty dostupné prihlásenému používateľovi. Osobné projekty vidí iba
-vlastník. Tímový projekt vidia jeho priradení členovia tímu a vlastníci tímu.
+vlastník. Tímový projekt vidia jeho priradení členovia tímu a používatelia s rolou `OWNER` alebo `ADMIN` v tíme.
 
 Response `200`:
 
@@ -46,7 +46,7 @@ Response `200`:
 ### `POST /api/projects`
 
 Vytvorí osobný projekt (bez `teamId`) alebo tímový projekt (s `teamId`).
-Tímový projekt môže vytvoriť iba vlastník tímu. Jeho tvorca sa automaticky stane
+Tímový projekt môže vytvoriť `OWNER` alebo `ADMIN` tímu. Jeho tvorca sa automaticky stane
 členom projektu.
 
 Request:
@@ -69,7 +69,7 @@ neprístupnom projekte vráti `404`.
 
 ### `PATCH /api/projects/:id`
 
-Vlastník osobného projektu alebo vlastník príslušného tímu môže zmeniť názov
+Vlastník osobného projektu alebo `OWNER` či `ADMIN` príslušného tímu môže zmeniť názov
 a/alebo opis. `teamId` meniť nemožno; prázdny objekt je `400`.
 
 Request:
@@ -86,7 +86,7 @@ obsahujú `hasDiscordWebhook`; samotná URL sa nevracia žiadnemu používateľo
 
 ### `PATCH /api/projects/:id/webhook`
 
-Vlastník osobného projektu alebo vlastník príslušného tímu môže nastaviť alebo
+Vlastník osobného projektu alebo `OWNER` či `ADMIN` príslušného tímu môže nastaviť alebo
 odstrániť Discord webhook.
 
 Request:
@@ -101,7 +101,7 @@ Povolené sú iba HTTPS webhook URL na `discord.com` alebo `discordapp.com`.
 
 ### `POST /api/projects/:id/webhook/test`
 
-Vlastník projektu odošle testovaciu embed správu. Bez nakonfigurovanej URL
+Vlastník osobného projektu alebo `OWNER` či `ADMIN` tímu odošle testovaciu embed správu. Bez nakonfigurovanej URL
 vráti `409`; pri nedoručení cez Discord vráti `502` bez zverejnenia URL.
 
 ### `DELETE /api/projects/:id`
@@ -111,7 +111,7 @@ Response `200`: `{ "success": true }`.
 
 ### `POST /api/projects/:id/members`
 
-Len vlastník tímu môže priradiť člena tímu k tímovému projektu; osobné projekty
+`OWNER` alebo `ADMIN` tímu môže priradiť člena tímu k tímovému projektu; osobné projekty
 sa týmto endpointom nezdieľajú. Člen musí už patriť k tímu projektu.
 
 Request:
@@ -136,7 +136,8 @@ Response `201`:
 
 ### `DELETE /api/projects/:id/members/:userId`
 
-Len vlastník tímu môže odobrať člena projektu. Jeho priradenia k úlohám tohto
+`OWNER` alebo `ADMIN` tímu môže odobrať člena projektu. Táto akcia chráni
+vlastníka tímu, tvorcu projektu a vlastné členstvo konajúceho používateľa. Priradenia odobratého člena k úlohám tohto
 projektu sa vyčistia (`assigneeId: null`).
 Response `200`: `{ "success": true, "projectId": "clproject1", "userId": "cluser2" }`.
 
@@ -185,7 +186,7 @@ Response `200`: pole objektov úloh uvedeného tvaru (vrátane `dependencies` a 
 ### `POST /api/tasks`
 
 Vytvorí úlohu v dostupnom projekte. Používateľ musí byť členom projektu alebo
-vlastníkom tímu daného projektu. Voliteľný riešiteľ musí byť explicitným členom
+vlastníkom alebo správcom tímu daného projektu. Voliteľný riešiteľ musí byť explicitným členom
 projektu (samotné členstvo v tíme nestačí).
 
 Request:
@@ -267,8 +268,9 @@ odstránia cez FK cascade. Response `200`: `{ "success": true }`.
 
 Všetky endpointy tímov vyžadujú prihlásenie cez cookie `voltask_access`.
 Pri mutáciách je povinná hlavička `Origin`, ktorá sa musí zhodovať s
-`FRONTEND_URL`. Člen tímu má rolu `MEMBER` alebo `OWNER`; iba vlastník môže
-upravovať tím a spravovať jeho členov.
+`FRONTEND_URL`. Zakladateľ tímu je jeho jediný `OWNER`. Roly `OWNER` a `ADMIN`
+umožňujú upravovať tím a spravovať jeho členov a projekty. Celý tím môže
+odstrániť iba `OWNER`.
 
 ### `GET /api/teams`
 
@@ -330,7 +332,7 @@ podľa stavu. Projekty obsahujú `id`, `name`, `description`, `createdAt`,
 
 ### `PATCH /api/teams/:id`
 
-Len `OWNER` môže upraviť názov alebo opis tímu. Aspoň jedno z polí `name` alebo
+`OWNER` alebo `ADMIN` môže upraviť názov alebo opis tímu. Aspoň jedno z polí `name` alebo
 `description` musí byť zadané; prázdny objekt vráti `400`. Platí rovnaká
 validácia dĺžky ako pri vytvorení.
 
@@ -350,7 +352,7 @@ Len `OWNER` môže odstrániť tím. Odstránením tímu sa odstránia aj jeho p
 
 ### `POST /api/teams/:id/members`
 
-Len `OWNER` môže pridať do tímu existujúceho používateľa podľa e-mailu.
+`OWNER` alebo `ADMIN` môže pridať do tímu existujúceho používateľa podľa e-mailu.
 Používateľ môže byť členom najviac 10 tímov a tím môže mať najviac 100 členov.
 
 Request:
@@ -378,21 +380,28 @@ Response `201`:
 Neexistujúci používateľ vráti `404`; duplicitné členstvo alebo prekročenie
 členského limitu vráti `409`.
 
+### `DELETE /api/teams/:id/members/me`
+
+Používateľ s rolou `MEMBER` alebo `ADMIN` môže opustiť tím. Odchod odstráni
+jeho členstvá v projektoch tímu a zruší jeho priradenia k ich úlohám.
+Vlastník pri pokuse o odchod dostane `403`. Response `200`: `{ "success": true }`.
+
 ### `DELETE /api/teams/:id/members/:userId`
 
-Len `OWNER` môže odstrániť člena tímu. Vlastník nemôže odstrániť sám seba a tím
-musí mať aspoň jedného vlastníka.
+`OWNER` alebo `ADMIN` môže odstrániť člena tímu. Vlastník tímu aj vlastné
+členstvo konajúceho používateľa sú chránené.
 Response `200`: `{ "success": true }`.
 
 ### `PATCH /api/teams/:id/members/:userId/role`
 
-Len `OWNER` môže zmeniť rolu člena na `OWNER` alebo `MEMBER`. Tím musí mať
-aspoň jedného vlastníka.
+`OWNER` alebo `ADMIN` môže zmeniť rolu iného používateľa na `ADMIN` alebo
+`MEMBER`. Požiadavka na pridelenie roly `OWNER` pridelí `ADMIN`. Rola
+vlastníka a vlastná rola konajúceho používateľa sú chránené.
 
 Request:
 
 ```json
-{ "role": "OWNER" }
+{ "role": "ADMIN" }
 ```
 
 Response `200` je objekt členstva s poľami `teamId`, `userId`, `role`,
@@ -400,19 +409,18 @@ Response `200` je objekt členstva s poľami `teamId`, `userId`, `role`,
 
 ### Chybové kódy tímových endpointov
 
-- `400` — neplatné vstupy, prázdna zmena tímu alebo pokus vlastníka odstrániť
+- `400` — neplatné vstupy, prázdna zmena tímu alebo pokus odstrániť
   samého seba.
 - `401` — chýba platné prihlásenie.
-- `403` — prihlásený člen bez roly `OWNER` sa pokúsi spravovať tím alebo členov;
-  pri mutácii môže znamenať aj nepovolený `Origin`.
+- `403` — nepovolená akcia pre danú rolu, chránené členstvo alebo nepovolený `Origin`.
 - `404` — tím, používateľ alebo členstvo sa nenašlo; detail tímu je tiež skrytý
   pred používateľom, ktorý nie je jeho členom.
 - `409` — limit členstva alebo tímu bol dosiahnutý, používateľ už je členom
-  tímu, prípadne by odstránenie alebo zmena roly ponechala tím bez vlastníka.
+  tímu.
 
 ## Pozvánky do tímov
 
-Vlastník tímu (`OWNER`) môže pozvať existujúceho používateľa do tímu podľa
+`OWNER` alebo `ADMIN` tímu môže pozvať existujúceho používateľa do tímu podľa
 e-mailovej adresy. Pozvánka má platnosť 7 dní a stav `PENDING`, `ACCEPTED` alebo
 `DECLINED`. Pri každej pozvánke sa vracia tento tvar objektu:
 
@@ -446,7 +454,7 @@ e-mailovej adresy. Pozvánka má platnosť 7 dní a stav `PENDING`, `ACCEPTED` a
 
 ### `POST /api/teams/:id/invitations`
 
-Len vlastník tímu (`OWNER`) môže vytvoriť pozvánku. Overuje existenciu účtu,
+`OWNER` alebo `ADMIN` tímu môže vytvoriť pozvánku. Overuje existenciu účtu,
 členstvo v tíme, limity tímov/členov a zabraňuje duplicitnej aktívnej pozvánke
 (`409`). Ak predchádzajúca pozvánka už vypršala, automaticky sa nahradí novou.
 
@@ -460,14 +468,14 @@ Response `201`: objekt pozvánky uvedeného tvaru.
 
 ### `GET /api/teams/:id/invitations`
 
-Len vlastník tímu (`OWNER`) vráti aktívne čakajúce (`PENDING` a nevypršané)
+`OWNER` alebo `ADMIN` tímu môže zobraziť aktívne čakajúce (`PENDING` a nevypršané)
 pozvánky daného tímu zoradené od najnovšej.
 
 Response `200`: pole objektov pozvánok.
 
 ### `DELETE /api/teams/:id/invitations/:invitationId`
 
-Len vlastník tímu (`OWNER`) zruší čakajúcu (`PENDING`) pozvánku daného tímu.
+`OWNER` alebo `ADMIN` tímu môže zrušiť čakajúcu (`PENDING`) pozvánku daného tímu.
 
 Response `200`: `{ "success": true }`.
 

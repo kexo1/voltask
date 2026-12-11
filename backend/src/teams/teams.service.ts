@@ -11,7 +11,9 @@ import {
   TeamInvitationStatus,
   TeamRole,
 } from '../generated/prisma/client';
+import { teamManagerRoles } from './team-permissions';
 import { PrismaService } from '../database/prisma.service';
+import { EventsGateway } from '../events/events.gateway';
 import { AddTeamMemberDto } from './dto/add-team-member.dto';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
@@ -28,7 +30,10 @@ const MAX_TEAM_MEMBERS = 100;
 
 @Injectable()
 export class TeamsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: EventsGateway,
+  ) {}
 
   async findAll(userId: string) {
     const teams = await this.prisma.team.findMany({
@@ -57,6 +62,7 @@ export class TeamsService {
           select: {
             role: true,
             joinedAt: true,
+            avatarColor: true,
             user: { select: { id: true, displayName: true, email: true } },
           },
         },
@@ -67,7 +73,7 @@ export class TeamsService {
               {
                 team: {
                   is: {
-                    members: { some: { userId, role: TeamRole.OWNER } },
+                    members: { some: { userId, role: { in: teamManagerRoles } } },
                   },
                 },
               },
@@ -130,7 +136,10 @@ export class TeamsService {
   }
 
   async delete(teamId: string, userId: string) {
-    await this.requireOwner(teamId, userId);
+    const membership = await this.requireManager(teamId, userId);
+    if (membership.role !== TeamRole.OWNER) {
+      throw new ForbiddenException('Tím môže odstrániť iba jeho vlastník.');
+    }
 
     try {
       await this.prisma.team.delete({ where: { id: teamId } });
@@ -149,7 +158,7 @@ export class TeamsService {
   }
 
   async update(teamId: string, userId: string, updateTeamDto: UpdateTeamDto) {
-    await this.requireOwner(teamId, userId);
+    await this.requireManager(teamId, userId);
     if (Object.keys(updateTeamDto).length === 0) {
       throw new BadRequestException(
         'Je potrebné zadať aspoň jedno pole tímu.',
@@ -190,7 +199,7 @@ export class TeamsService {
       return await this.prisma.$transaction(async (transaction) => {
         await this.lockUser(transaction, member.id);
         await this.lockTeam(transaction, teamId);
-        await this.requireOwner(teamId, actorId, transaction);
+        await this.requireManager(teamId, actorId, transaction);
 
         const existingMembership = await transaction.teamMember.findUnique({
           where: { teamId_userId: { teamId, userId: member.id } },
@@ -253,13 +262,23 @@ export class TeamsService {
   async removeMember(teamId: string, actorId: string, memberId: string) {
     if (actorId === memberId) {
       throw new BadRequestException(
-        'Vlastník tímu nemôže odstrániť sám seba z tímu.',
+        'Z tímu nemôžete odstrániť sami seba.',
       );
     }
 
-    await this.prisma.$transaction(async (transaction) => {
+    return this.removeMembership(teamId, actorId, memberId);
+  }
+
+  leave(teamId: string, userId: string) {
+    return this.removeMembership(teamId, userId, userId);
+  }
+
+  private async removeMembership(teamId: string, actorId: string, memberId: string) {
+    const projectIds = await this.prisma.$transaction(async (transaction) => {
       await this.lockTeam(transaction, teamId);
-      await this.requireOwner(teamId, actorId, transaction);
+      if (actorId !== memberId) {
+        await this.requireManager(teamId, actorId, transaction);
+      }
       const membership = await transaction.teamMember.findUnique({
         where: { teamId_userId: { teamId, userId: memberId } },
         select: { role: true },
@@ -269,12 +288,7 @@ export class TeamsService {
       }
 
       if (membership.role === TeamRole.OWNER) {
-        const ownerCount = await transaction.teamMember.count({
-          where: { teamId, role: TeamRole.OWNER },
-        });
-        if (ownerCount <= 1) {
-          throw new ConflictException('Tím musí mať aspoň jedného vlastníka.');
-        }
+        throw new ForbiddenException('Vlastníka tímu nie je možné odstrániť.');
       }
 
       const projects = await transaction.$queryRaw<Array<{ id: string }>>`
@@ -293,8 +307,26 @@ export class TeamsService {
       await transaction.teamMember.delete({
         where: { teamId_userId: { teamId, userId: memberId } },
       });
+      return projectIds;
     });
+
+    this.events.removeTeamAccess(memberId, teamId, projectIds);
     return { success: true };
+  }
+
+  async updateMyAvatarColor(
+    teamId: string,
+    userId: string,
+    avatarColor: string | null,
+  ) {
+    const { count } = await this.prisma.teamMember.updateMany({
+      where: { teamId, userId },
+      data: { avatarColor },
+    });
+    if (count === 0) {
+      throw new NotFoundException('Tím sa nenašiel.');
+    }
+    return { avatarColor };
   }
 
   async updateMemberRole(
@@ -303,33 +335,37 @@ export class TeamsService {
     memberId: string,
     role: TeamRole,
   ) {
-    await this.requireOwner(teamId, actorId);
-    const membership = await this.getMembership(teamId, memberId);
-
-    if (membership.role === TeamRole.OWNER && role === TeamRole.MEMBER) {
-      const ownerCount = await this.prisma.teamMember.count({
-        where: { teamId, role: TeamRole.OWNER },
+    return this.prisma.$transaction(async (transaction) => {
+      await this.lockTeam(transaction, teamId);
+      await this.requireManager(teamId, actorId, transaction);
+      const membership = await transaction.teamMember.findUnique({
+        where: { teamId_userId: { teamId, userId: memberId } },
+        select: { role: true },
       });
-      if (ownerCount <= 1) {
-        throw new ConflictException('Tím musí mať aspoň jedného vlastníka.');
+      if (!membership) {
+        throw new NotFoundException('Člen tímu sa nenašiel.');
       }
-    }
+      if (membership.role === TeamRole.OWNER || actorId === memberId) {
+        throw new ForbiddenException(
+          'Rolu vlastníka ani svoju vlastnú rolu nemôžete zmeniť.',
+        );
+      }
 
-    return this.prisma.teamMember.update({
-      where: { teamId_userId: { teamId, userId: memberId } },
-      data: { role },
-      include: {
-        user: { select: { id: true, email: true, displayName: true } },
-      },
+      return transaction.teamMember.update({
+        where: { teamId_userId: { teamId, userId: memberId } },
+        data: { role: role === TeamRole.OWNER ? TeamRole.ADMIN : role },
+        include: {
+          user: { select: { id: true, email: true, displayName: true } },
+        },
+      });
     });
   }
 
-  private async requireOwner(
+  private async requireManager(
     teamId: string,
     userId: string,
-    transaction?: Prisma.TransactionClient,
-  ): Promise<void> {
-    const client = transaction ?? this.prisma;
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
     const membership = await client.teamMember.findUnique({
       where: { teamId_userId: { teamId, userId } },
       select: { role: true },
@@ -338,11 +374,12 @@ export class TeamsService {
     if (!membership) {
       throw new NotFoundException(`Tím "${teamId}" sa nenašiel.`);
     }
-    if (membership.role !== TeamRole.OWNER) {
+    if (!teamManagerRoles.includes(membership.role)) {
       throw new ForbiddenException(
-        'Na túto akciu je potrebná rola vlastníka tímu.',
+        'Na túto akciu je potrebná rola vlastníka alebo správcu tímu.',
       );
     }
+    return membership;
   }
 
   private async lockUser(
@@ -369,18 +406,6 @@ export class TeamsService {
     }
   }
 
-  private async getMembership(teamId: string, userId: string) {
-    const membership = await this.prisma.teamMember.findUnique({
-      where: { teamId_userId: { teamId, userId } },
-      select: { role: true },
-    });
-    if (!membership) {
-      throw new NotFoundException('Člen tímu sa nenašiel.');
-    }
-
-    return membership;
-  }
-
   private async getProgressByTeam(
     teamIds: string[],
     userId: string,
@@ -403,7 +428,7 @@ export class TeamsService {
           { members: { some: { userId } } },
           {
             team: {
-              is: { members: { some: { userId, role: TeamRole.OWNER } } },
+              is: { members: { some: { userId, role: { in: teamManagerRoles } } } },
             },
           },
         ],

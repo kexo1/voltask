@@ -13,6 +13,7 @@ import {
   TeamInvitationStatus,
   TeamRole,
 } from '../generated/prisma/client';
+import { teamManagerRoles } from '../teams/team-permissions';
 import { PrismaService } from '../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateTeamInvitationDto } from './dto/create-team-invitation.dto';
@@ -61,7 +62,7 @@ export class InvitationsService {
     actorId: string,
     dto: CreateTeamInvitationDto,
   ) {
-    await this.requireOwner(teamId, actorId);
+    await this.requireManager(teamId, actorId);
 
     const invitedUser = await this.prisma.user.findUnique({
       where: { email: dto.email },
@@ -77,7 +78,7 @@ export class InvitationsService {
     const invitation = await this.prisma.$transaction(async (transaction) => {
       await this.lockUser(transaction, invitedUser.id);
       await this.lockTeam(transaction, teamId);
-      await this.requireOwner(teamId, actorId, transaction);
+      await this.requireManager(teamId, actorId, transaction);
 
       const existingMembership = await transaction.teamMember.findUnique({
         where: { teamId_userId: { teamId, userId: invitedUser.id } },
@@ -172,7 +173,7 @@ export class InvitationsService {
   }
 
   async findTeamInvitations(teamId: string, actorId: string) {
-    await this.requireOwner(teamId, actorId);
+    await this.requireManager(teamId, actorId);
 
     return this.prisma.teamInvitation.findMany({
       where: {
@@ -192,7 +193,7 @@ export class InvitationsService {
   ) {
     await this.prisma.$transaction(async (transaction) => {
       await this.lockTeam(transaction, teamId);
-      await this.requireOwner(teamId, actorId, transaction);
+      await this.requireManager(teamId, actorId, transaction);
 
       const invitation = await transaction.teamInvitation.findFirst({
         where: { id: invitationId, teamId },
@@ -378,7 +379,7 @@ export class InvitationsService {
     }
   }
 
-  private async requireOwner(
+  private async requireManager(
     teamId: string,
     userId: string,
     transaction?: Prisma.TransactionClient,
@@ -392,8 +393,8 @@ export class InvitationsService {
     if (!membership) {
       throw new NotFoundException('Tím sa nenašiel.');
     }
-    if (membership.role !== TeamRole.OWNER) {
-      throw new ForbiddenException('Na túto akciu je potrebná rola vlastníka tímu.');
+    if (!teamManagerRoles.includes(membership.role)) {
+      throw new ForbiddenException('Na túto akciu je potrebná rola vlastníka alebo správcu tímu.');
     }
   }
 

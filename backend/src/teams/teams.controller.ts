@@ -15,6 +15,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { AddTeamMemberDto } from './dto/add-team-member.dto';
 import { CreateTeamDto } from './dto/create-team.dto';
+import { UpdateTeamAvatarColorDto } from './dto/update-team-avatar-color.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
 import { UpdateTeamMemberRoleDto } from './dto/update-team-member-role.dto';
 import { TeamsService } from './teams.service';
@@ -72,6 +73,11 @@ export class TeamsController {
     return this.teamsService.addMember(id, user.id, addTeamMemberDto);
   }
 
+  @Delete(':id/members/me')
+  leave(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.teamsService.leave(id, user.id);
+  }
+
   @Delete(':id/members/:userId')
   removeMember(
     @Param('id') id: string,
@@ -79,6 +85,15 @@ export class TeamsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.teamsService.removeMember(id, user.id, userId);
+  }
+
+  @Patch(':id/members/me/avatar-color')
+  updateMyAvatarColor(
+    @Param('id') teamId: string,
+    @Body() dto: UpdateTeamAvatarColorDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamsService.updateMyAvatarColor(teamId, user.id, dto.avatarColor);
   }
 
   @Patch(':id/members/:userId/role')

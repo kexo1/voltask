@@ -40,7 +40,7 @@ export function isValidDiscordWebhookUrl(value: unknown): value is string {
     pathSegments[1] === 'api' &&
     pathSegments[2] === 'webhooks' &&
     /^[0-9]+$/.test(pathSegments[3]) &&
-    pathSegments[4].length > 0
+    /^[A-Za-z0-9_-]+$/.test(pathSegments[4])
   );
 }
 
