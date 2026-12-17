@@ -389,6 +389,91 @@ html body .auth-page .auth-form__field input:focus {
   list-style: none;
 }
 
+.app-task-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-task-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-task-filter__button {
+  min-height: 38px;
+  padding-inline: 14px;
+}
+
+.app-task-list > .app-card {
+  padding: 0;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.app-task-list > .app-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-accent-border);
+  box-shadow: var(--shadow-card);
+}
+
+.app-task-list__link {
+  display: grid;
+  height: 100%;
+  gap: 10px;
+  padding: clamp(18px, 3vw, 24px);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.app-task-list__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.app-task-list__heading .app-card__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-task-status {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.app-task-status--todo {
+  background: var(--task-status-todo-bg);
+  color: var(--task-status-todo-text);
+}
+
+.app-task-status--in_progress {
+  background: var(--task-status-progress-bg);
+  color: var(--task-status-progress-text);
+}
+
+.app-task-status--done {
+  background: var(--task-status-done-bg);
+  color: var(--task-status-done-text);
+}
+
+.app-task-project {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
 .app-project-list > .app-card {
   padding: 0;
   border-color: var(--color-border-soft);

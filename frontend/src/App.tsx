@@ -17,6 +17,7 @@ import LoginPage from './pages/LoginPage'
 import ProfilePage from './pages/ProfilePage'
 import RegisterPage from './pages/RegisterPage'
 import TeamsPage from './pages/TeamsPage'
+import TasksPage from './pages/TasksPage'
 import { useWorkspaceData } from './pages/useWorkspaceData'
 import { getMyTeamInvitations } from './pages/workspaceApi'
 import { getCurrentUser, type AuthUser } from './pages/authApi'
@@ -130,6 +131,7 @@ export default function App() {
           <Route element={<AppLayout onLogout={handleLogout} />}>
             <Route path="/dashboard" element={user && <DashboardPage userId={user.id} />} />
             <Route path="/projects" element={user && <ProjectsPage userId={user.id} />} />
+            <Route path="/tasks" element={user && <TasksPage />} />
             <Route
               path="/projects/:projectId/board"
               element={user && <ProjectBoardPage userId={user.id} />}

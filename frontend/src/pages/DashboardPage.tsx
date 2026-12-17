@@ -54,13 +54,13 @@ export default function DashboardPage({ userId }: { userId: string }) {
               </span>
               <strong>{state.data.summary.projectCount}</strong>
             </Link>
-            <a className="app-card app-summary__card" href="#dashboard-assigned">
+            <Link className="app-card app-summary__card" to="/tasks">
               <span className="app-summary__label">
                 <AppIcon src={taskIcon} />
                 Úlohy
               </span>
               <strong>{state.data.summary.taskCount}</strong>
-            </a>
+            </Link>
           </nav>
           <section
             id="dashboard-assigned"

@@ -33,6 +33,12 @@
   --color-success: #166534;
   --color-success-bg: #f0fdf4;
   --color-success-border: #bbf7d0;
+  --task-status-todo-bg: #e5e7eb;
+  --task-status-todo-text: #374151;
+  --task-status-progress-bg: #dbeafe;
+  --task-status-progress-text: #1e40af;
+  --task-status-done-bg: #dcfce7;
+  --task-status-done-text: #166534;
   --color-focus: #0866f5;
   --color-focus-hover: #0754c7;
 
